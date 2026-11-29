@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { pikpakLogin } from "../../../lib/pikpak-auth.js";
+import { pikpakLogin } from "../../../../lib/pikpak-auth.js";
 
 export const dynamic = "force-dynamic";
 
