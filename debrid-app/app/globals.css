@@ -150,6 +150,47 @@ input:focus, select:focus { outline: none; border-color: #f5b84c; }
 .tier ul li::before { content: "—"; position: absolute; left: 0; color: #3a414d; }
 .price { margin: 0; font-family: var(--font-display, system-ui); font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
 .price s { font-size: 15px; color: #6d747f; font-weight: 400; margin-right: 8px; }
+.clock { display: flex; gap: 8px; }
+.clock .unit { min-width: 48px; text-align: center; }
+.clock .unit b {
+  display: block;
+  background: #161a20;
+  border-radius: 4px;
+  padding: 6px 0;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  animation: tick 0.45s ease;
+}
+.clock .unit span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6d747f;
+}
+.clock-done { margin: 0; font-size: 12px; color: #8b93a1; }
+@keyframes tick {
+  from { transform: translateY(-8px); opacity: 0.35; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.includes {
+  margin-top: 12px;
+  background: #12151a;
+  border: 1px solid #262b33;
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+.includes p {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f5b84c;
+}
+.includes ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.includes li { font-size: 13px; color: #c3ccd6; }
+@media (max-width: 680px) { .includes ul { grid-template-columns: 1fr; } }
 .price .per, .price .once { font-size: 13px; color: #8b93a1; font-weight: 400; margin-left: 4px; letter-spacing: 0; }
 .tier.best { border-color: #f5b84c; }
 .tier.active { border-color: #f5b84c; opacity: 1; }

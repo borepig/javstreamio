@@ -38,6 +38,61 @@ const ADDON_BASE = "https://javstremio.ddns.net";
 // Buy Me a Coffee page. Preset amounts are not wired to $1.99 / $49 yet,
 // so the buttons open the page rather than the old $10 extra.
 const BMAC_URL = "https://buymeacoffee.com/borepig";
+const SPECIAL_END = Date.parse("2026-12-24T23:59:59+11:00");
+
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+
+function Countdown() {
+  const [now, setNow] = useState(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  if (now == null) return <div className="clock" aria-hidden="true" />;
+  const left = Math.max(0, SPECIAL_END - now);
+  const total = Math.floor(left / 1000);
+  const parts = [
+    ["Days", Math.floor(total / 86400)],
+    ["Hours", Math.floor((total % 86400) / 3600)],
+    ["Min", Math.floor((total % 3600) / 60)],
+    ["Sec", total % 60],
+  ];
+  if (left === 0) return <p className="clock-done">Ended</p>;
+  return (
+    <div className="clock" aria-label="Time left until 24 Dec">
+      {parts.map(([label, value]) => (
+        <div className="unit" key={label}>
+          <b key={value}>{label === "Days" ? value : pad(value)}</b>
+          <span>{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const INCLUDES = {
+  free: [
+    "JAV Censored, JAV Uncensored, Others",
+    "Browse every title",
+    "Play the newest 15",
+    "Older titles play a premium notice",
+  ],
+  monthly: [
+    "All 11 catalogs",
+    "Play every title",
+    "Metadata refreshed daily",
+    "7-day free trial",
+  ],
+  lifetime: [
+    "All 11 catalogs",
+    "Play every title",
+    "Metadata refreshed daily",
+    "Key never expires",
+  ],
+};
 
 export default function Page() {
   const [service, setService] = useState("pikpak");
@@ -219,9 +274,12 @@ export default function Page() {
               if (e.key === "Enter" || e.key === " ") setTier("lifetime");
             }}
           >
-            <span className="badge">Lifetime</span>
+            <span className="badge">Until 24 Dec</span>
             <h3>Lifetime</h3>
-            <p className="price">$49</p>
+            <p className="price">
+              <s>$99</s> $49
+            </p>
+            <Countdown />
             <a
               className="buy"
               href={BMAC_URL}
@@ -232,6 +290,14 @@ export default function Page() {
               Buy Me a Coffee
             </a>
           </div>
+        </div>
+        <div className="includes">
+          <p>{tier === "free" ? "Free" : "Premium"}</p>
+          <ul>
+            {INCLUDES[tier].map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
         </div>
       </section>
 
