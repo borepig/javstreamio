@@ -2,167 +2,183 @@ import { Audio } from "@remotion/media";
 import {
   AbsoluteFill,
   Composition,
+  Img,
+  Series,
   interpolate,
-  Sequence,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
 
-const FONT = "Lato, sans-serif";
 const GOLD = "#f5b84c";
 const INK = "#e8eaed";
 const MUTED = "#8b93a1";
 const BG = "#0b0d10";
+const FONT = "Inter, Segoe UI, sans-serif";
 
-const CATEGORIES = [
-  { name: "JAV Censored", note: "The whole board, not just the newest 15" },
-  { name: "JAV Uncensored", note: "Every title, newest first" },
-  { name: "Western", note: "Studio scenes with their covers" },
-  { name: "Others", note: "FC2 and the rest of the library" },
-  { name: "Hentai", note: "Series and episodes" },
-  { name: "HK Cat III", note: "One copy of each film" },
-  { name: "Korea Cat III", note: "A real cover comes first" },
-  { name: "Japan Cat III", note: "The post image, then the card" },
-  { name: "Japan Photo", note: "Gravure jackets" },
-  { name: "France Cat III", note: "Covers that still load" },
-  { name: "Cat III Others", note: "The rest of the forum" },
-];
-
-const INTRO = 90;
-const HOLD = 36;
-const OUTRO = 90;
-
-const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const Grid: React.FC<{ folder: string; name: string; start: number; count: number }> = ({
+  folder,
+  name,
+  start,
+  count,
+}) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const slice = durationInFrames / count;
+  const index = Math.min(count - 1, Math.floor(frame / slice));
+  const file = String(start + index).padStart(2, "0");
   return (
-    <AbsoluteFill
-      style={{
-        background: BG,
-        color: INK,
-        fontFamily: FONT,
-      }}
-    >
-      <AbsoluteFill
-        style={{
-          background:
-            "radial-gradient(900px 500px at 50% 18%, rgba(245,184,76,0.16), transparent 70%)",
-        }}
+    <AbsoluteFill style={{ background: BG }}>
+      <Img
+        src={staticFile(`browse/${folder}/${file}.png`)}
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
-      {children}
+      <div
+        style={{
+          position: "absolute",
+          left: "50%",
+          bottom: 34,
+          transform: "translateX(-50%)",
+          background: "rgba(11,13,16,0.84)",
+          color: GOLD,
+          fontFamily: FONT,
+          fontSize: 28,
+          fontWeight: 700,
+          padding: "10px 22px",
+          borderRadius: 999,
+        }}
+      >
+        {name}
+      </div>
     </AbsoluteFill>
   );
 };
 
-const Intro: React.FC = () => {
-  const frame = useCurrentFrame();
-  const opacity = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" });
-  const rise = interpolate(frame, [0, 16], [24, 0], { extrapolateRight: "clamp" });
+const Detail: React.FC = () => {
   return (
-    <Stage>
-      <AbsoluteFill
+    <AbsoluteFill style={{ background: BG }}>
+      <Img
+        src={staticFile("browse/jav-censored-detail.png")}
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+      />
+      <div
         style={{
-          justifyContent: "center",
-          padding: "0 120px",
-          opacity,
-          transform: `translateY(${rise}px)`,
+          position: "absolute",
+          left: "50%",
+          bottom: 34,
+          transform: "translateX(-50%)",
+          background: "rgba(11,13,16,0.84)",
+          color: GOLD,
+          fontFamily: FONT,
+          fontSize: 28,
+          fontWeight: 700,
+          padding: "10px 22px",
+          borderRadius: 999,
         }}
       >
-        <div style={{ color: GOLD, fontSize: 28, letterSpacing: 6, textTransform: "uppercase" }}>
-          Premium
-        </div>
-        <div style={{ fontSize: 92, fontWeight: 700, letterSpacing: -1, marginTop: 12 }}>
-          The full library
-        </div>
-        <div style={{ fontSize: 44, color: MUTED, marginTop: 18 }}>
-          Eleven catalogs. No 15-title cap.
-        </div>
-      </AbsoluteFill>
-    </Stage>
-  );
-};
-
-const CategoryCard: React.FC<{ name: string; note: string; index: number }> = ({
-  name,
-  note,
-  index,
-}) => {
-  const frame = useCurrentFrame();
-  const opacity = interpolate(frame, [0, 8, HOLD - 8, HOLD], [0, 1, 1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const rise = interpolate(frame, [0, 10], [28, 0], { extrapolateRight: "clamp" });
-  return (
-    <Stage>
-      <AbsoluteFill
-        style={{
-          justifyContent: "center",
-          padding: "0 120px",
-          opacity,
-          transform: `translateY(${rise}px)`,
-        }}
-      >
-        <div style={{ color: GOLD, fontSize: 28, letterSpacing: 4 }}>
-          {String(index + 1).padStart(2, "0")} / {String(CATEGORIES.length).padStart(2, "0")}
-        </div>
-        <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: -1, marginTop: 16 }}>
-          {name}
-        </div>
-        <div style={{ fontSize: 44, color: MUTED, marginTop: 16 }}>{note}</div>
-      </AbsoluteFill>
-    </Stage>
+        Open a title
+      </div>
+    </AbsoluteFill>
   );
 };
 
 const Outro: React.FC = () => {
   const frame = useCurrentFrame();
-  const opacity = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" });
+  const opacity = interpolate(frame, [0, 10], [0, 1], { extrapolateRight: "clamp" });
+  const price: React.CSSProperties = {
+    fontSize: 92,
+    fontWeight: 700,
+    color: INK,
+    letterSpacing: -2,
+    margin: "8px 0",
+  };
   return (
-    <Stage>
-      <AbsoluteFill style={{ justifyContent: "center", padding: "0 120px", opacity }}>
-        <div style={{ color: GOLD, fontSize: 28, letterSpacing: 6, textTransform: "uppercase" }}>
-          Premium membership
+    <AbsoluteFill
+      style={{
+        background: BG,
+        opacity,
+        fontFamily: FONT,
+        color: INK,
+        justifyContent: "center",
+        alignItems: "center",
+      }}
+    >
+      <div style={{ fontSize: 18, letterSpacing: 4, color: GOLD, fontWeight: 700 }}>PREMIUM</div>
+      <div style={{ display: "flex", gap: 140, marginTop: 28 }}>
+        <div>
+          <div style={{ color: MUTED, fontSize: 22 }}>Annual</div>
+          <div style={price}>$10</div>
+          <div style={{ fontSize: 28, color: GOLD }}>2 cups of coffee</div>
         </div>
-        <div style={{ fontSize: 84, fontWeight: 700, letterSpacing: -1, marginTop: 14 }}>
-          Paste your key. Open Stremio.
+        <div>
+          <div style={{ color: MUTED, fontSize: 22 }}>Lifetime</div>
+          <div style={price}>$99</div>
+          <div style={{ fontSize: 28, color: GOLD }}>20 cups of coffee</div>
         </div>
-        <div style={{ fontSize: 44, color: MUTED, marginTop: 18 }}>javstremio.ddns.net</div>
-      </AbsoluteFill>
-    </Stage>
-  );
-};
-
-export const PremiumPreview: React.FC = () => {
-  const { fps } = useVideoConfig();
-  return (
-    <AbsoluteFill style={{ background: BG }}>
-      <Audio src={staticFile("bed.wav")} volume={0.45} />
-      <Sequence durationInFrames={INTRO} premountFor={fps}>
-        <Intro />
-      </Sequence>
-      {CATEGORIES.map((category, index) => (
-        <Sequence
-          key={category.name}
-          from={INTRO + index * HOLD}
-          durationInFrames={HOLD}
-          premountFor={fps}
-        >
-          <CategoryCard name={category.name} note={category.note} index={index} />
-        </Sequence>
-      ))}
-      <Sequence from={INTRO + CATEGORIES.length * HOLD} durationInFrames={OUTRO} premountFor={fps}>
-        <Outro />
-      </Sequence>
+      </div>
+      <div style={{ marginTop: 48, color: MUTED, fontSize: 24 }}>
+        Until 4 December, lifetime is 2 cups ($10).
+      </div>
     </AbsoluteFill>
   );
 };
 
-export const MyComposition = () => {
+const PremiumPreview: React.FC = () => {
+  const { fps } = useVideoConfig();
+  return (
+    <AbsoluteFill style={{ background: BG }}>
+      <Audio src={staticFile("bed.wav")} volume={0.4} />
+      <Series>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="jav-censored" name="JAV Censored" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={90} premountFor={fps}>
+          <Detail />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="jav-uncensored" name="JAV Uncensored" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="western" name="Western" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="others" name="Others" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={48} premountFor={fps}>
+          <Grid folder="hentai" name="Hentai" start={14} count={4} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="hongkong" name="HK Cat III" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="korea" name="Korea Cat III" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="japan" name="Japan Cat III" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="japan-photo" name="Japan Photo" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="france" name="France Cat III" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={50} premountFor={fps}>
+          <Grid folder="cat3-others" name="Cat III Others" start={8} count={10} />
+        </Series.Sequence>
+        <Series.Sequence durationInFrames={140} premountFor={fps}>
+          <Outro />
+        </Series.Sequence>
+      </Series>
+    </AbsoluteFill>
+  );
+};
+
+export const MyComposition: React.FC = () => {
   return (
     <Composition
       id="PremiumPreview"
       component={PremiumPreview}
-      durationInFrames={INTRO + CATEGORIES.length * HOLD + OUTRO}
+      durationInFrames={778}
       fps={30}
       width={1920}
       height={1080}

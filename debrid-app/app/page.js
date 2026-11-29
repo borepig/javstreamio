@@ -96,7 +96,7 @@ export default function Page() {
         <h2>What the paid key unlocks</h2>
         <video
           className="preview"
-          src="/premium-preview.mp4"
+          src="/premium-preview.mp4?v=2"
           controls
           playsInline
           preload="metadata"
@@ -142,10 +142,10 @@ export default function Page() {
           >
             <span className="badge">Best value</span>
             <h3>Annual</h3>
-            <p className="price">$10 <span className="once">per year</span></p>
+            <p className="price">$10 <span className="once">2 cups of coffee, per year</span></p>
             <ul>
               <li>12 months of access</li>
-              <li>All 4 categories + 2 hentai series: JAV Censored, JAV Uncensored, Western, Others, Hentai Censored, Hentai Uncensored</li>
+              <li>Every catalog, not just the newest 15 titles</li>
               <li>Meta refreshed daily</li>
               <li>One yearly payment</li>
             </ul>
@@ -165,12 +165,12 @@ export default function Page() {
             <span className="badge">Launch special</span>
             <h3>Lifetime</h3>
             <p className="price">
-              <s>$99</s> $10 <span className="once">once</span>
+              $99 <span className="once">20 cups of coffee</span>
             </p>
             <ul>
               <li>Key never expires</li>
-              <li>30-day launch special — offer ends 2026-12-04</li>
-              <li>All 4 categories + 2 hentai series: JAV Censored, JAV Uncensored, Western, Others, Hentai Censored, Hentai Uncensored</li>
+              <li>Until 4 Dec: 2 cups of coffee ($10)</li>
+              <li>Every catalog, not just the newest 15 titles</li>
               <li>Meta refreshed daily</li>
             </ul>
             <a className="buy" href={BMAC_LIFETIME_URL} target="_blank" rel="noreferrer">
