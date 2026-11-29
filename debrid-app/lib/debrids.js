@@ -909,23 +909,33 @@ function pikpakTaskUrl(t) {
   return "";
 }
 
+async function pikpakSend(apiKey, method, url, { params, body } = {}) {
+  const action = `${method}:${new URL(url).pathname}`;
+  const once = async (force) => {
+    const auth = await pikpakHeaders(apiKey, action, { force });
+    if (auth.authError) {
+      return { ok: false, status: 401, authError: true, body: { error: "unauthenticated", error_description: auth.error } };
+    }
+    if (method === "POST") return postJSON(url, body, { headers: auth.headers, params });
+    return getJSON(url, { headers: auth.headers, params });
+  };
+  let res = await once(false);
+  if (!res.authError && res.body && res.body.error_code === 9) res = await once(true);
+  return res;
+}
+
 async function pikpak(apiKey, infoHash, magnet) {
-  const auth = await pikpakHeaders(apiKey);
-  if (auth.authError) return { success: false, authError: true, error: auth.error || PIKPAK_AUTH_ERROR };
-  const H = auth.headers;
   const hash = String(infoHash || "").toLowerCase();
   const magnetLink = magnet || (hash ? `magnet:?xt=urn:btih:${hash}` : "");
   if (!magnetLink) return { success: false, error: "PikPak: missing magnet" };
-  const added = await postJSON(
-    `${PP_BASE}/drive/v1/files`,
-    {
+  const added = await pikpakSend(apiKey, "POST", `${PP_BASE}/drive/v1/files`, {
+    body: {
       kind: "drive#file",
       upload_type: "UPLOAD_TYPE_URL",
       url: { url: magnetLink },
       folder_type: "DOWNLOAD",
     },
-    { headers: H },
-  );
+  });
   if (pikpakRejected(added)) return { success: false, authError: true, error: PIKPAK_AUTH_ERROR };
   const task = added.body && added.body.task;
   const torrentId = task && task.id;
@@ -936,24 +946,19 @@ async function pikpak(apiKey, infoHash, magnet) {
 }
 
 export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } = {}) {
-  const auth = await pikpakHeaders(apiKey);
-  if (auth.authError) return { success: false, added: false, cached: false, authError: true, error: auth.error || PIKPAK_AUTH_ERROR };
-  const H = auth.headers;
   const hash = String(infoHash || "").toLowerCase();
   try {
     // The offline task's file_id points to a FOLDER, not the video. The
     // actual video lives inside that folder. List the folder, pick the
     // largest video file, then fetch that file's detail for the stream URL.
     const videoUrl = async (fid) => {
-      const list = await getJSON(`${PP_BASE}/drive/v1/files`, {
-        headers: H,
+      const list = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/files`, {
         params: { parent_id: String(fid), limit: "50" },
       });
       const files = (list.body && list.body.files) || [];
       const video = pickVideoFile(files);
       if (video) {
-        const r = await getJSON(`${PP_BASE}/drive/v1/files/${encodeURIComponent(String(video.id))}`, {
-          headers: H,
+        const r = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/files/${encodeURIComponent(String(video.id))}`, {
           params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "FETCH" },
         });
         const d = r.body;
@@ -962,8 +967,7 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
         return pikpakDirectLink(d);
       }
       // Fallback: fid may itself be a file rather than a folder.
-      const r = await getJSON(`${PP_BASE}/drive/v1/files/${encodeURIComponent(fid)}`, {
-        headers: H,
+      const r = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/files/${encodeURIComponent(fid)}`, {
         params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "FETCH" },
       });
       const d = r.body;
@@ -976,8 +980,7 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
     let existingTaskId = "";
     let addedTask = false;
     if (!fid && (hash || torrentId)) {
-      const tasks = await getJSON(`${PP_BASE}/drive/v1/tasks`, {
-        headers: H,
+      const tasks = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/tasks`, {
         params: { type: "offline", limit: "200" },
       });
       if (pikpakRejected(tasks)) {
@@ -1028,7 +1031,7 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
     // so repeated opens reuse the single download rather than re-downloading.
     const taskFileId = async (taskId) => {
       for (let i = 0; i < 10; i++) {
-        const r = await getJSON(`${PP_BASE}/drive/v1/tasks`, { headers: H, params: { type: "offline", limit: "200" } });
+        const r = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/tasks`, { params: { type: "offline", limit: "200" } });
         const rows = (r.body && r.body.tasks) || [];
         const t = rows.find((x) => String(x.id || "") === String(taskId));
         if (t) {
@@ -1128,11 +1131,7 @@ export async function lookupDebridCache(service, apiKey, infoHash, opts = {}) {
       return { cached: Boolean(ready) };
     }
     if (svc === "pikpak") {
-      const auth = await pikpakHeaders(apiKey);
-      if (auth.authError) return { cached: false, authError: true };
-      const H = auth.headers;
-      const r = await getJSON(`${PP_BASE}/drive/v1/tasks`, {
-        headers: H,
+      const r = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/tasks`, {
         params: { type: "offline", limit: "200" },
       });
       if (pikpakRejected(r)) return { cached: false, authError: true };

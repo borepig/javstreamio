@@ -101,7 +101,7 @@ function fail(data, fallback) {
   return err;
 }
 
-async function initCaptcha({ action, deviceId, username, userId }) {
+async function initCaptcha({ action, deviceId, username, userId, prev }) {
   const meta = username
     ? { username }
     : {
@@ -110,16 +110,19 @@ async function initCaptcha({ action, deviceId, username, userId }) {
         package_name: PACKAGE_NAME,
         user_id: userId || "",
       };
+  const headers = { "X-Device-Id": deviceId };
+  if (prev) headers["X-Captcha-Token"] = prev;
   const { data } = await postJson(
     `${USER_API}/v1/shield/captcha/init?client_id=${CLIENT_ID}`,
     {
       action,
-      captcha_token: "",
+      captcha_token: prev || "",
       client_id: CLIENT_ID,
       device_id: deviceId,
       meta,
+      redirect_uri: "xlaccsdk01://xbase.cloud/callback?state=harbor",
     },
-    { "X-Device-Id": deviceId },
+    headers,
   );
   if (data.url) {
     throw fail(data, "PikPak is asking for a captcha. Log in at mypikpak.com, then try again.");
@@ -172,23 +175,13 @@ async function refreshSession(refreshToken, original) {
     { "User-Agent": "" },
   );
   if (!data.access_token) throw fail(data, "PikPak login expired. Sign in again.");
-  const userId = data.sub || "";
-  let captchaToken = "";
-  try {
-    captchaToken = await initCaptcha({
-      action: "GET:/drive/v1/files",
-      deviceId,
-      userId,
-    });
-  } catch {
-    captchaToken = "";
-  }
   const session = {
     accessToken: data.access_token,
     refreshToken: data.refresh_token || refreshToken,
-    userId,
+    userId: data.sub || "",
     deviceId,
-    captchaToken,
+    captchaToken: "",
+    captchas: {},
     exp: Date.now() + (Number(data.expires_in) || 3600) * 1000,
   };
   try {
@@ -199,7 +192,7 @@ async function refreshSession(refreshToken, original) {
   return session;
 }
 
-export async function pikpakHeaders(credential) {
+export async function pikpakHeaders(credential, action = "GET:/drive/v1/files", opts = {}) {
   const raw = String(credential || "");
   if (!isPikpakRefreshCredential(raw)) {
     return { headers: { Authorization: `Bearer ${raw}` } };
@@ -212,23 +205,21 @@ export async function pikpakHeaders(credential) {
       session = await refreshSession(session?.refreshToken || stored?.refreshToken || original, original);
       sessions.set(original, session);
     }
-    if (!session.captchaToken) {
-      try {
-        session.captchaToken = await initCaptcha({
-          action: "GET:/drive/v1/files",
-          deviceId: session.deviceId,
-          userId: session.userId,
-        });
-      } catch {
-        session.captchaToken = "";
-      }
+    session.captchas = session.captchas || {};
+    if (opts.force || !session.captchas[action]) {
+      session.captchas[action] = await initCaptcha({
+        action,
+        deviceId: session.deviceId,
+        userId: session.userId,
+        prev: session.captchas[action] || "",
+      });
     }
     const headers = {
       Authorization: `Bearer ${session.accessToken}`,
       "User-Agent": UA,
       "X-Device-Id": session.deviceId,
     };
-    if (session.captchaToken) headers["X-Captcha-Token"] = session.captchaToken;
+    if (session.captchas[action]) headers["X-Captcha-Token"] = session.captchas[action];
     return { headers };
   } catch (e) {
     return { authError: true, error: e.message || "PikPak login expired. Sign in again." };
