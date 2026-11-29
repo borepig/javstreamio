@@ -119,6 +119,21 @@ test("korea lists sehuatang covers before generated cards", () => {
   assert.deepEqual(ids, ["hk:cat3-real", "hk:cat3-dead", "hk:cat3-ai"]);
 });
 
+test("a niupic link is not a real cover", () => {
+  const db = memoryDb();
+  const insert = db.prepare(`
+    INSERT INTO titles (id, category, name, forum_poster, posted_at, search_text)
+    VALUES (?, 'korea', ?, ?, ?, '')
+  `);
+  insert.run("hk:cat3-niu", "谎言 [AVI/1G]", "http://i.niupic.com/images/2017/08/30/2vEWUf.jpg", "2026-11-28");
+  insert.run("hk:cat3-real", "谎言 [MP4/1.2G]", "https://b23.pid505st.cc/a.png", "2026-06-01");
+  insert.run("hk:cat3-other", "下女", "https://www.imgccc.com/a.jpg", "2026-05-01");
+  assert.deepEqual(
+    queryCatalog(db, { catalogId: "korea", page: 10 }).map((row) => row.id),
+    ["hk:cat3-real", "hk:cat3-other"],
+  );
+});
+
 test("japan and korea keep one copy of the same film name", () => {
   const db = memoryDb();
   const insert = db.prepare(`

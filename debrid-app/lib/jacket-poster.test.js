@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import jpeg from "jpeg-js";
-import { cropJpegRightHalf, isForumPlaceholder, isPrintingStub, isScreenshotGrid, resolveJacketImage } from "./jacket-poster.js";
+import { cropJpegRightHalf, isForumPlaceholder, isNiupicMissing, isPrintingStub, isScreenshotGrid, resolveJacketImage } from "./jacket-poster.js";
 
 function solidJpeg(width, height, rgba) {
   const data = Buffer.alloc(width * height * 4);
@@ -55,6 +55,12 @@ test("isForumPlaceholder matches the sehuatang QR card", () => {
   assert.equal(isForumPlaceholder(47630, 291, 324), true);
   assert.equal(isForumPlaceholder(105033, 608, 812), false);
   assert.equal(isForumPlaceholder(496053, 800, 1200), false);
+});
+
+test("isNiupicMissing matches the 500x500 missing-image card", () => {
+  assert.equal(isNiupicMissing(26446, 500, 500), true);
+  assert.equal(isNiupicMissing(132097, 800, 539), false);
+  assert.equal(isNiupicMissing(26446, 499, 500), false);
 });
 
 test("isPrintingStub matches the small gray NOW PRINTING jpeg", () => {

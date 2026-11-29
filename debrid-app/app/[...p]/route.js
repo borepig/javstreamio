@@ -15,9 +15,9 @@ import {
   resolveCatalogId,
   parseCatalogExtra,
 } from "../../lib/addon-data.js";
-import { isForumPlaceholder, jpegSize, resolveJacketImage } from "../../lib/jacket-poster.js";
+import { isForumPlaceholder, isNiupicMissing, jpegSize, resolveJacketImage } from "../../lib/jacket-poster.js";
 import { createHash } from "crypto";
-import { mkdir, readFile, writeFile } from "fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { lookupDebridCache, resolveDebrid, resolvePlay, unlockRdLinks, rdShouldServeCachingClip } from "../../lib/debrids.js";
@@ -213,6 +213,13 @@ function sniffImageType(buf) {
   return "";
 }
 
+function isDeadForumCard(buf) {
+  const dim = jpegSize(buf);
+  if (!dim) return false;
+  return isForumPlaceholder(buf.length, dim.width, dim.height)
+    || isNiupicMissing(buf.length, dim.width, dim.height);
+}
+
 // Generated HK Cat III cards live in public/posters/hkcat3. Read them off
 // disk: fetching our own /posters URL from inside the request deadlocks.
 async function readOwnPoster(url) {
@@ -239,7 +246,9 @@ async function cachedForumPoster(url) {
   const hit = path.join(HK_FORUM_CACHE, `${key}.img`);
   const miss = path.join(HK_FORUM_CACHE, `${key}.miss`);
   try {
-    return await readFile(hit);
+    const cached = await readFile(hit);
+    if (!isDeadForumCard(cached)) return cached;
+    await unlink(hit).catch(() => {});
   } catch {
     /* fetch below */
   }
@@ -267,12 +276,7 @@ async function cachedForumPoster(url) {
     return null;
   }
   const kind = sniffImageType(buf);
-  if (!kind) {
-    await rememberMiss();
-    return null;
-  }
-  const dim = kind === "image/jpeg" ? jpegSize(buf) : null;
-  if (dim && isForumPlaceholder(buf.length, dim.width, dim.height)) {
+  if (!kind || isDeadForumCard(buf)) {
     await rememberMiss();
     return null;
   }
@@ -442,8 +446,7 @@ export async function GET(req, { params }) {
             const remote = await fetchRemotePoster(item.poster);
             const buf = Buffer.from(await remote.arrayBuffer());
             const kind = sniffImageType(buf);
-            const dim = kind === "image/jpeg" ? jpegSize(buf) : null;
-            if (kind && buf.length > 4000 && !(dim && isForumPlaceholder(buf.length, dim.width, dim.height))) {
+            if (kind && buf.length > 4000 && !isDeadForumCard(buf)) {
               return imageResponse(buf, kind);
             }
           } catch {
@@ -518,7 +521,22 @@ export async function GET(req, { params }) {
         }
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
-      const buf = await img.arrayBuffer();
+      const buf = Buffer.from(await img.arrayBuffer());
+      if (isDeadForumCard(buf)) {
+        const own = item && await readOwnPoster(item.poster);
+        if (own) return imageResponse(own, sniffImageType(own) || "image/jpeg");
+        if (/^hk:/.test(id) && item && item.name) {
+          return new NextResponse(svgTitleCard(String(item.name)), {
+            headers: {
+              "Content-Type": "image/svg+xml",
+              "Cache-Control": "public, max-age=86400, s-maxage=86400",
+              "Access-Control-Allow-Origin": "*",
+              "Cross-Origin-Resource-Policy": "cross-origin",
+            },
+          });
+        }
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
       return new NextResponse(buf, {
         headers: {
           "Content-Type": img.headers.get("content-type") || "image/jpeg",

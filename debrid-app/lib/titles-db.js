@@ -159,7 +159,6 @@ const PROPER_POSTER_HOSTS = new Set([
   "b23.pid505st.cc",
   "dmtinc.cl",
   "ecx.images-amazon.com",
-  "i.niupic.com",
   "i1002.photobucket.com",
   "image-1.verycd.com",
   "image-4.verycd.com",

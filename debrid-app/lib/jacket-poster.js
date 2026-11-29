@@ -36,6 +36,12 @@ export function isForumPlaceholder(byteLength, width, height) {
   return byteLength === 47630 && width === 291 && height === 324;
 }
 
+// i.niupic.com answers every dead file with the same 500×500 warning card
+// (www.niupic.com/error.jpg, "图片不存在").
+export function isNiupicMissing(byteLength, width, height) {
+  return byteLength === 26446 && width === 500 && height === 500;
+}
+
 export function isPrintingStub(byteLength, width, height) {
   if (!(byteLength > 0 && byteLength < 40000 && height >= width)) return false;
   // Gray NOW PRINTING cards only. A real shop thumbnail (about 100x140)

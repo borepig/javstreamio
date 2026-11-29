@@ -131,7 +131,10 @@ export function posterPathFor(type, id) {
 // real cover, and Stremio keeps the cached card for a day. Tie the address
 // to the stored image so the client has to fetch again.
 function posterVersion(item) {
-  const src = `${item.poster || ""}|${item.forumPoster || ""}`;
+  let src = `${item.poster || ""}|${item.forumPoster || ""}`;
+  // Niupic's stored URL never changes, but the file is now the missing-image
+  // card. A new query value makes Stremio drop the cached card.
+  if (/niupic\.com/i.test(src)) src += "|niupic-miss";
   let hash = 0;
   for (let i = 0; i < src.length; i++) hash = (Math.imul(hash, 33) + src.charCodeAt(i)) >>> 0;
   return hash.toString(36);
