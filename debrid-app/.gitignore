@@ -6,3 +6,4 @@ out/
 .vercel
 .env*
 data/bmac-webhook.secret
+data/bmac.env

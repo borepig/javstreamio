@@ -5,17 +5,47 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SECRET_FILE = path.join(HERE, "../data/bmac-webhook.secret");
+const ENV_FILE = path.join(HERE, "../data/bmac.env");
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
-export function loadBmacSecret() {
-  const fromEnv = String(process.env.BMAC_WEBHOOK_SECRET || "").trim();
-  if (fromEnv) return fromEnv;
+function readEnvFile() {
+  let text = "";
   try {
-    return readFileSync(SECRET_FILE, "utf8").trim();
+    text = readFileSync(ENV_FILE, "utf8");
   } catch {
-    return "";
+    return {};
   }
+  const out = {};
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq < 1) continue;
+    out[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+  }
+  return out;
+}
+
+export function loadBmacConfig() {
+  const file = readEnvFile();
+  let secret = String(process.env.BMAC_WEBHOOK_SECRET || file.BMAC_WEBHOOK_SECRET || "").trim();
+  if (!secret) {
+    try {
+      secret = readFileSync(SECRET_FILE, "utf8").trim();
+    } catch {
+      secret = "";
+    }
+  }
+  return {
+    secret,
+    resendKey: String(process.env.RESEND_API_KEY || file.RESEND_API_KEY || "").trim(),
+    from: String(process.env.BMAC_FROM_EMAIL || file.BMAC_FROM_EMAIL || "").trim(),
+  };
+}
+
+export function loadBmacSecret() {
+  return loadBmacConfig().secret;
 }
 
 export function verifyBmacSignature(rawBody, secret, signature) {

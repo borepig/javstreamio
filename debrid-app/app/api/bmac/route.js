@@ -1,13 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { NextResponse } from "next/server";
-import { applyBmacEvent, loadBmacSecret, verifyBmacSignature } from "../../../lib/bmac.js";
+import { applyBmacEvent, loadBmacConfig, verifyBmacSignature } from "../../../lib/bmac.js";
 import { resolveKeysSqlitePath } from "../../../lib/paid-keys.js";
 
 export const dynamic = "force-dynamic";
 
-async function emailKey({ to, key, plan }) {
-  const token = String(process.env.RESEND_API_KEY || "").trim();
-  const from = String(process.env.BMAC_FROM_EMAIL || "").trim();
+async function emailKey({ to, key, plan }, config) {
+  const token = config.resendKey;
+  const from = config.from;
   if (!token || !from || !to || !key) return false;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -27,7 +27,8 @@ async function emailKey({ to, key, plan }) {
 }
 
 export async function POST(req) {
-  const secret = loadBmacSecret();
+  const config = loadBmacConfig();
+  const secret = config.secret;
   if (!secret) {
     return NextResponse.json({ error: "Webhook is not configured." }, { status: 503 });
   }
@@ -53,7 +54,7 @@ export async function POST(req) {
     let emailed = false;
     if (result.action === "issued") {
       try {
-        emailed = await emailKey(result);
+        emailed = await emailKey(result, config);
       } catch {
         emailed = false;
       }
