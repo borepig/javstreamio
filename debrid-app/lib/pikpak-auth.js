@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Public web-client values used by PikPak's own site and by rclone.
 const CLIENT_ID = "YUMx5nI8ZU8Ap8pm";
@@ -28,6 +31,32 @@ const ALGORITHMS = [
 
 const REFRESH_PREFIX = "ppref.";
 const sessions = new Map();
+const sessionFile = join(dirname(fileURLToPath(import.meta.url)), "../data/pikpak-sessions.json");
+
+function readStored(original) {
+  try {
+    const all = JSON.parse(readFileSync(sessionFile, "utf8"));
+    return all[original] || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(original, session) {
+  let all = {};
+  try {
+    all = JSON.parse(readFileSync(sessionFile, "utf8"));
+  } catch {
+    all = {};
+  }
+  all[original] = {
+    refreshToken: session.refreshToken,
+    userId: session.userId || "",
+    deviceId: session.deviceId || "",
+  };
+  mkdirSync(dirname(sessionFile), { recursive: true });
+  writeFileSync(sessionFile, JSON.stringify(all));
+}
 
 export function pikpakRefreshCredential(refreshToken) {
   return REFRESH_PREFIX + String(refreshToken || "");
@@ -121,15 +150,17 @@ export async function pikpakLogin(username, password) {
     refreshToken: data.refresh_token,
     userId: data.sub || "",
     deviceId,
-    captchaToken: captcha,
+    captchaToken: "",
     exp: Date.now() + (Number(data.expires_in) || 3600) * 1000,
   };
   sessions.set(data.refresh_token, session);
   return { refreshToken: data.refresh_token };
 }
 
-async function refreshSession(refreshToken) {
-  const deviceId = deviceIdFor(refreshToken);
+async function refreshSession(refreshToken, original) {
+  const deviceId = deviceIdFor(original || refreshToken);
+  // PikPak rejects this call when it looks like a browser. The web client
+  // still needs client_secret, so the User-Agent has to be empty.
   const { data } = await postJson(
     `${USER_API}/v1/auth/token?client_id=${CLIENT_ID}`,
     {
@@ -138,21 +169,21 @@ async function refreshSession(refreshToken) {
       grant_type: "refresh_token",
       refresh_token: refreshToken,
     },
-    { "X-Device-Id": deviceId },
+    { "User-Agent": "" },
   );
   if (!data.access_token) throw fail(data, "PikPak login expired. Sign in again.");
   const userId = data.sub || "";
   let captchaToken = "";
   try {
     captchaToken = await initCaptcha({
-      action: "GET:/drive/v1/tasks",
+      action: "GET:/drive/v1/files",
       deviceId,
       userId,
     });
   } catch {
     captchaToken = "";
   }
-  return {
+  const session = {
     accessToken: data.access_token,
     refreshToken: data.refresh_token || refreshToken,
     userId,
@@ -160,6 +191,12 @@ async function refreshSession(refreshToken) {
     captchaToken,
     exp: Date.now() + (Number(data.expires_in) || 3600) * 1000,
   };
+  try {
+    writeStored(original || refreshToken, session);
+  } catch {
+    // Playback can continue with the in-memory access token.
+  }
+  return session;
 }
 
 export async function pikpakHeaders(credential) {
@@ -171,14 +208,26 @@ export async function pikpakHeaders(credential) {
   try {
     let session = sessions.get(original);
     if (!session || session.exp < Date.now() + 60_000) {
-      session = await refreshSession(session?.refreshToken || original);
+      const stored = readStored(original);
+      session = await refreshSession(session?.refreshToken || stored?.refreshToken || original, original);
       sessions.set(original, session);
     }
-  const headers = {
-    Authorization: `Bearer ${session.accessToken}`,
-    "User-Agent": UA,
-    "X-Device-Id": session.deviceId,
-  };
+    if (!session.captchaToken) {
+      try {
+        session.captchaToken = await initCaptcha({
+          action: "GET:/drive/v1/files",
+          deviceId: session.deviceId,
+          userId: session.userId,
+        });
+      } catch {
+        session.captchaToken = "";
+      }
+    }
+    const headers = {
+      Authorization: `Bearer ${session.accessToken}`,
+      "User-Agent": UA,
+      "X-Device-Id": session.deviceId,
+    };
     if (session.captchaToken) headers["X-Captcha-Token"] = session.captchaToken;
     return { headers };
   } catch (e) {

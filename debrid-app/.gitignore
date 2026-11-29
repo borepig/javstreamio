@@ -7,3 +7,4 @@ out/
 .env*
 data/bmac-webhook.secret
 data/bmac.env
+data/pikpak-sessions.json

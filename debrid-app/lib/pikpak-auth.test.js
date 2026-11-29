@@ -34,8 +34,9 @@ test("login exchanges email and password for a refresh token and does not keep t
 
 test("a saved PikPak login refreshes to an access token", async () => {
   const original = globalThis.fetch;
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
     if (String(url).includes("/auth/token")) {
+      assert.equal(init.headers["User-Agent"], "");
       return jsonResponse({ access_token: "fresh-access", refresh_token: "refresh", sub: "user", expires_in: 3600 });
     }
     if (String(url).includes("captcha/init")) return jsonResponse({ captcha_token: "cap" });

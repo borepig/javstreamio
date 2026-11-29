@@ -895,6 +895,13 @@ export async function resolveDebridLinkPlay(apiKey, { torrentId, infoHash } = {}
 // `String(params.url)` coerces the object to "[object Object]", so the hash
 // match fails and every open spawns a brand-new offline task (a new folder
 // on the drive). Extract the actual URL in both shapes.
+function pikpakDirectLink(d) {
+  const media = ((d && d.medias && d.medias[0] && d.medias[0].link) || {}).url || "";
+  const link = (d && d.web_content_link) || media;
+  if (!link || !String(link).startsWith("http")) return null;
+  return { success: true, url: String(link).replace(/^http:\/\//i, "https://") };
+}
+
 function pikpakTaskUrl(t) {
   const u = t && t.params && t.params.url;
   if (typeof u === "string") return u;
@@ -947,28 +954,22 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
       if (video) {
         const r = await getJSON(`${PP_BASE}/drive/v1/files/${encodeURIComponent(String(video.id))}`, {
           headers: H,
-          params: { thumbnail_size: "SIZE_LARGE" },
+          params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "FETCH" },
         });
         const d = r.body;
         if (!r.ok || !d || d.error) return null;
         if (String(d.phase || "") !== "PHASE_TYPE_COMPLETE") return null;
-        const link = ((d.medias && d.medias[0] && d.medias[0].link) || {}).url || d.web_content_link || "";
-        // The site serves the player over HTTPS; the PikPak CDN also speaks
-      // HTTPS, so upgrade the link scheme to avoid mixed-content blocking.
-      return link && String(link).startsWith("http") ? { success: true, url: String(link).replace(/^http:\/\//i, "https://") } : null;
+        return pikpakDirectLink(d);
       }
       // Fallback: fid may itself be a file rather than a folder.
       const r = await getJSON(`${PP_BASE}/drive/v1/files/${encodeURIComponent(fid)}`, {
         headers: H,
-        params: { thumbnail_size: "SIZE_LARGE" },
+        params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "FETCH" },
       });
       const d = r.body;
       if (!r.ok || !d || d.error) return null;
       if (String(d.phase || "") !== "PHASE_TYPE_COMPLETE") return null;
-      const link = ((d.medias && d.medias[0] && d.medias[0].link) || {}).url || d.web_content_link || "";
-      // The site serves the player over HTTPS; the PikPak CDN also speaks
-      // HTTPS, so upgrade the link scheme to avoid mixed-content blocking.
-      return link && String(link).startsWith("http") ? { success: true, url: String(link).replace(/^http:\/\//i, "https://") } : null;
+      return pikpakDirectLink(d);
     };
 
     let fid = hasFileId(fileId) ? String(fileId) : "";
