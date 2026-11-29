@@ -97,18 +97,19 @@ const Outro: React.FC = () => {
       }}
     >
       <div style={{ opacity: fade(0), fontSize: 18, letterSpacing: 4, color: GOLD, fontWeight: 700 }}>
-        METADATA ONLY
+        DISCLAIMER
       </div>
-      <div style={{ opacity: fade(8), fontSize: 64, fontWeight: 700, letterSpacing: -1, marginTop: 18, maxWidth: 1400 }}>
-        We list the titles. We don’t host the videos.
+      <div style={{ opacity: fade(8), fontSize: 58, fontWeight: 700, letterSpacing: -1, marginTop: 16, maxWidth: 1500 }}>
+        This is a metadata service only.
       </div>
-      <div style={{ opacity: fade(22), fontSize: 32, color: MUTED, marginTop: 28, maxWidth: 1200, lineHeight: 1.35 }}>
-        Play only what you already have a right to watch. What actually opens depends on your debrid account.
+      <div style={{ opacity: fade(20), fontSize: 30, color: MUTED, marginTop: 22, maxWidth: 1300, lineHeight: 1.35 }}>
+        We do not guarantee you can watch every video. What you can open depends on your debrid service.
       </div>
-      <div style={{ opacity: fade(40), marginTop: 48, fontSize: 28, color: MUTED }}>
-        Recommended service
+      <div style={{ opacity: fade(36), marginTop: 42, fontSize: 22, color: MUTED }}>Recommended</div>
+      <div style={{ opacity: fade(36), display: "flex", gap: 56, marginTop: 8 }}>
+        <div style={{ fontSize: 64, fontWeight: 700, color: GOLD }}>PikPak</div>
+        <div style={{ fontSize: 64, fontWeight: 700, color: INK }}>Torbox</div>
       </div>
-      <div style={{ opacity: fade(40), fontSize: 72, fontWeight: 700, color: GOLD, marginTop: 4 }}>PikPak</div>
     </AbsoluteFill>
   );
 };

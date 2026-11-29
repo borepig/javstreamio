@@ -3,48 +3,27 @@ import { useEffect, useState } from "react";
 import { ADDON_NAME, ADDON_VERSION } from "../lib/version.js";
 
 const SERVICES = [
-  { id: "pikpak", label: "PikPak (recommended)" },
-  { id: "torbox", label: "Torbox" },
+  { id: "pikpak", label: "PikPak — recommended" },
+  { id: "torbox", label: "Torbox — also recommended" },
   { id: "real-debrid", label: "Real-Debrid" },
   { id: "alldebrid", label: "AllDebrid" },
   { id: "premiumize", label: "Premiumize" },
   { id: "debrid-link", label: "Debrid-Link" },
 ];
 
-const SPECIAL_END = Date.parse("2026-12-24T23:59:59+11:00");
-
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
-
-function Countdown() {
-  const [now, setNow] = useState(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  if (now == null) return <div className="clock" aria-hidden="true" />;
-  const left = Math.max(0, SPECIAL_END - now);
-  const total = Math.floor(left / 1000);
-  const parts = [
-    ["Days", Math.floor(total / 86400)],
-    ["Hours", Math.floor((total % 86400) / 3600)],
-    ["Min", Math.floor((total % 3600) / 60)],
-    ["Sec", total % 60],
-  ];
-  if (left === 0) return <p className="clock-done">This special has ended.</p>;
-  return (
-    <div className="clock" aria-label="Time left on the Christmas special">
-      {parts.map(([label, value]) => (
-        <div className="unit" key={label}>
-          <b key={value}>{label === "Days" ? value : pad(value)}</b>
-          <span>{label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
+const CATALOGS = [
+  { name: "JAV Censored", access: "Free to browse", text: "Censored Japanese titles, newest first. The newest 15 play without a key." },
+  { name: "JAV Uncensored", access: "Free to browse", text: "Uncensored Japanese titles, newest first. The newest 15 play without a key." },
+  { name: "Others", access: "Free to browse", text: "FC2 and the rest of that board. The newest 15 play without a key." },
+  { name: "Western", access: "Premium", text: "Studio scenes, with their covers." },
+  { name: "Hentai", access: "Premium", text: "Series, with the episodes on the title page." },
+  { name: "HK Cat III", access: "Premium", text: "Hong Kong Category III. One copy of each film." },
+  { name: "Korea Cat III", access: "Premium", text: "Korean Category III. Covers that still load are listed first." },
+  { name: "Japan Cat III", access: "Premium", text: "Japanese Category III. The forum image when it still loads, otherwise the card." },
+  { name: "Japan Photo", access: "Premium", text: "Gravure jackets." },
+  { name: "France Cat III", access: "Premium", text: "French Category III." },
+  { name: "Cat III Others", access: "Premium", text: "Category III from the rest of the forum." },
+];
 
 const LS_SERVICE = "jsio_debrid_service";
 const LS_KEY = "jsio_debrid_key";
@@ -56,19 +35,18 @@ const LS_DEVICE = "jsio_device_id";
 const ADDON_BASE = "https://javstremio.ddns.net";
 // Buy Me a Coffee payment links (borepig). After payment, a pool key is
 // issued via scripts/issue-key.mjs and emailed to the buyer.
-const BMAC_LIFETIME_URL = "https://buymeacoffee.com/borepig?preset=10";
-// Annual is the $10 preset. Lifetime is shown as $15 (Christmas special,
-// $99 crossed out, until 24 Dec). The button still opens preset 10 until a
-// $15 Buy Me a Coffee extra exists.
-const BMAC_ANNUAL_URL = "https://buymeacoffee.com/borepig?preset=10";
+// Buy Me a Coffee page. Preset amounts are not wired to $1.99 / $49 yet,
+// so the buttons open the page rather than the old $10 extra.
+const BMAC_URL = "https://buymeacoffee.com/borepig";
 
 export default function Page() {
   const [service, setService] = useState("pikpak");
   const [key, setKey] = useState("");
   const [paidKey, setPaidKey] = useState("");
   const [deviceId, setDeviceId] = useState("");
-  const [tier, setTier] = useState("annual");
+  const [tier, setTier] = useState("lifetime");
   const [ready, setReady] = useState(false);
+  const [trialMsg, setTrialMsg] = useState("");
 
   useEffect(() => {
     const s = localStorage.getItem(LS_SERVICE);
@@ -113,6 +91,33 @@ export default function Page() {
     await navigator.clipboard.writeText(addonUrl);
   }
 
+  async function startTrial(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    setTier("monthly");
+    setTrialMsg("Starting your 7-day trial…");
+    try {
+      const res = await fetch("/api/trial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device: deviceId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.key) {
+        setTrialMsg(data.error || "The trial could not be started.");
+        return;
+      }
+      setPaidKey(data.key);
+      setTrialMsg(
+        data.reused
+          ? "This browser already has a trial. The key is in the Paid key field."
+          : "Trial started. The 7-day key is in the Paid key field below.",
+      );
+    } catch {
+      setTrialMsg("The trial could not be started.");
+    }
+  }
+
   return (
     <main className="wrap">
       <header className="head">
@@ -131,16 +136,30 @@ export default function Page() {
         <h2>A look through the library</h2>
         <video
           className="preview"
-          src="/premium-preview.mp4?v=4"
+          src="/premium-preview.mp4?v=5"
           controls
           playsInline
           preload="metadata"
         />
         <p className="notice">
-          Metadata only. We list titles and artwork — we don’t host the videos, and this
-          isn’t for playing something you don’t already have a right to watch. What
-          actually opens depends on your debrid account. PikPak is the service we recommend.
+          Disclaimer. This is a metadata service only. We do not guarantee you can watch
+          every video. What you can open depends on your debrid service. We recommend
+          PikPak, then Torbox.
         </p>
+      </section>
+
+      <section className="card">
+        <p className="micro">Library</p>
+        <h2>The catalogs</h2>
+        <div className="cat-grid">
+          {CATALOGS.map((item) => (
+            <article className="cat" key={item.name}>
+              <p className="tag">{item.access}</p>
+              <h3>{item.name}</h3>
+              <p>{item.text}</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="card tiers">
@@ -172,24 +191,35 @@ export default function Page() {
             )}
           </div>
           <div
-            className={tier === "annual" ? "tier best active" : "tier best dimmed"}
+            className={tier === "monthly" ? "tier active" : "tier dimmed"}
             role="button"
             tabIndex={0}
-            onClick={() => setTier("annual")}
+            onClick={() => setTier("monthly")}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") setTier("annual");
+              if (e.key === "Enter" || e.key === " ") setTier("monthly");
             }}
           >
-            <span className="badge">Best value</span>
-            <h3>Annual</h3>
-            <p className="price">$10 <span className="once">2 cups of coffee, per year</span></p>
+            <span className="badge">Special</span>
+            <h3>Monthly</h3>
+            <p className="price">
+              <s>$2.99</s> $1.99 <span className="once">a month</span>
+            </p>
             <ul>
-              <li>12 months of access</li>
+              <li>7-day free trial</li>
               <li>Every catalog, not just the newest 15 titles</li>
               <li>Meta refreshed daily</li>
-              <li>One yearly payment</li>
             </ul>
-            <a className="buy" href={BMAC_ANNUAL_URL} target="_blank" rel="noreferrer">
+            <button type="button" className="buy trial" onClick={startTrial} disabled={!deviceId}>
+              Start 7-day free trial
+            </button>
+            {trialMsg ? <span className="free-note">{trialMsg}</span> : null}
+            <a
+              className="buy"
+              href={BMAC_URL}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+            >
               Buy Me a Coffee
             </a>
           </div>
@@ -202,19 +232,23 @@ export default function Page() {
               if (e.key === "Enter" || e.key === " ") setTier("lifetime");
             }}
           >
-            <span className="badge">Christmas special</span>
+            <span className="badge">Lifetime</span>
             <h3>Lifetime</h3>
             <p className="price">
-              <s>$99</s> $15 <span className="once">until 24 Dec</span>
+              $49 <span className="once">once</span>
             </p>
-            <Countdown />
             <ul>
               <li>Key never expires</li>
-              <li>Christmas special until 24 Dec</li>
               <li>Every catalog, not just the newest 15 titles</li>
               <li>Meta refreshed daily</li>
             </ul>
-            <a className="buy" href={BMAC_LIFETIME_URL} target="_blank" rel="noreferrer">
+            <a
+              className="buy"
+              href={BMAC_URL}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+            >
               Buy Me a Coffee
             </a>
           </div>
@@ -235,7 +269,7 @@ export default function Page() {
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
           </select>
-          <span className="hint">PikPak is recommended. Which files open depends on your debrid service.</span>
+          <span className="hint">We recommend PikPak, then Torbox. What you can open depends on your debrid service.</span>
         </label>
 
         <label>
@@ -254,7 +288,7 @@ export default function Page() {
             type="password"
             value={paidKey}
             onChange={(e) => setPaidKey(e.target.value)}
-            placeholder="Paste your monthly / annual / lifetime key"
+            placeholder="Paste your trial, monthly, or lifetime key"
           />
         </label>
       </section>
@@ -282,8 +316,8 @@ export default function Page() {
       </section>
 
       <p className="disclaimer">
-        This is only a metadata scraper. We do not host, encourage, or allow viewing content
-        you do not own.
+        Disclaimer. This is a metadata service only. We do not guarantee you can watch
+        every video. What you can open depends on your debrid service.
       </p>
     </main>
   );
