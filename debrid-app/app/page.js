@@ -22,9 +22,9 @@ const ADDON_BASE = "https://javstremio.ddns.net";
 // Buy Me a Coffee payment links (borepig). After payment, a pool key is
 // issued via scripts/issue-key.mjs and emailed to the buyer.
 const BMAC_LIFETIME_URL = "https://buymeacoffee.com/borepig?preset=10";
-// Annual and lifetime both use the $10 preset (annual = $10/yr, lifetime
-// = $10 once / 30-day launch special). If a separate BMAC preset is created
-// for annual, point this at its preset id.
+// Annual is the $10 preset. Lifetime is shown as $15 (Christmas special,
+// $99 crossed out, until 24 Dec). The button still opens preset 10 until a
+// $15 Buy Me a Coffee extra exists.
 const BMAC_ANNUAL_URL = "https://buymeacoffee.com/borepig?preset=10";
 
 export default function Page() {
@@ -96,7 +96,7 @@ export default function Page() {
         <h2>What the paid key unlocks</h2>
         <video
           className="preview"
-          src="/premium-preview.mp4?v=2"
+          src="/premium-preview.mp4?v=3"
           controls
           playsInline
           preload="metadata"
@@ -162,14 +162,14 @@ export default function Page() {
               if (e.key === "Enter" || e.key === " ") setTier("lifetime");
             }}
           >
-            <span className="badge">Launch special</span>
+            <span className="badge">Christmas special</span>
             <h3>Lifetime</h3>
             <p className="price">
-              $99 <span className="once">20 cups of coffee</span>
+              <s>$99</s> $15 <span className="once">until 24 Dec</span>
             </p>
             <ul>
               <li>Key never expires</li>
-              <li>Until 4 Dec: 2 cups of coffee ($10)</li>
+              <li>Christmas special until 24 Dec</li>
               <li>Every catalog, not just the newest 15 titles</li>
               <li>Meta refreshed daily</li>
             </ul>

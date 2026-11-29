@@ -112,13 +112,12 @@ const Outro: React.FC = () => {
         </div>
         <div>
           <div style={{ color: MUTED, fontSize: 22 }}>Lifetime</div>
-          <div style={price}>$99</div>
-          <div style={{ fontSize: 28, color: GOLD }}>20 cups of coffee</div>
+          <div style={{ fontSize: 32, color: MUTED, textDecoration: "line-through", marginBottom: -8 }}>$99</div>
+          <div style={price}>$15</div>
+          <div style={{ fontSize: 28, color: GOLD }}>Christmas special</div>
         </div>
       </div>
-      <div style={{ marginTop: 48, color: MUTED, fontSize: 24 }}>
-        Until 4 December, lifetime is 2 cups ($10).
-      </div>
+      <div style={{ marginTop: 48, color: MUTED, fontSize: 24 }}>Until 24 Dec</div>
     </AbsoluteFill>
   );
 };
@@ -127,7 +126,7 @@ const PremiumPreview: React.FC = () => {
   const { fps } = useVideoConfig();
   return (
     <AbsoluteFill style={{ background: BG }}>
-      <Audio src={staticFile("bed.wav")} volume={0.4} />
+      <Audio src={staticFile("rock.mp3")} volume={1} />
       <Series>
         <Series.Sequence durationInFrames={50} premountFor={fps}>
           <Grid folder="jav-censored" name="JAV Censored" start={8} count={10} />
