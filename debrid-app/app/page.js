@@ -159,7 +159,7 @@ export default function Page() {
             <h3>Free</h3>
             <p className="price">$0</p>
             <ul>
-              <li>4 categories: JAV Censored, JAV Uncensored, Western, Others — newest 15 titles each</li>
+              <li>3 categories: JAV Censored, JAV Uncensored, Others — browse every title, play the newest 15. Older titles play a short premium notice</li>
               <li>Meta refreshed once a fortnight</li>
               <li>All debrid services + P2P / magnet fallback</li>
             </ul>
@@ -264,11 +264,10 @@ export default function Page() {
         <h2>Stremio addon link</h2>
         <p>
           Uninstall any older copy first. Add this URL (Settings → Add-ons → Custom URL).
-          Without a paid key this is the free tier: 4 categories (JAV Censored, JAV
-          Uncensored, Western, Others) — newest 15 titles each, all debrid services + P2P
-          playback. A paid key unlocks the full catalog (no 15-title cap) plus the Hentai
-          Censored / Uncensored series. The paused categories (Hong Kong AV, Korean AV,
-          Chinese AV) are offline while their metadata sources are re-vetted.
+          Without a paid key this is the free tier: 3 categories (JAV Censored, JAV
+          Uncensored, Others). You can browse every title and play the newest 15;
+          anything older plays a short premium notice. A paid key unlocks playback of
+          every title, including Hentai and the Cat III catalogs.
           {key &&
             ` It includes your ${SERVICES.find((item) => item.id === service)?.label || service} key, which powers one-click debrid playback. Without that key, Play is a black screen.`}
           {paidKey &&

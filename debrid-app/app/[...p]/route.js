@@ -26,8 +26,8 @@ import { proxyM3u8, proxySegment, rewritePlaylist } from "../../lib/lulustream.j
 import { ADDON_ID, ADDON_NAME, ADDON_VERSION } from "../../lib/version.js";
 import { isValidPaidKeyAsync, registerDevice } from "../../lib/paid-keys.js";
 import {
-  FREE_CATALOG_SIZE,
   PAID_ONLY_CATEGORIES,
+  canBrowseFree,
   isInFreeSet,
   mapTitleRow,
   openTitlesDb,
@@ -379,13 +379,14 @@ export async function GET(req, { params }) {
       const search = qSearch || pathSearch;
       const genre = qGenre || pathGenre;
       const year = qYear || pathYear;
-      // Free tier: newest FREE_CATALOG_SIZE per catalog. Paid tier: full catalog.
-      // Paid-only categories (HK AV, hentai, Korean, Chinese) return an empty
-      // catalog for free users.
+      // Paid-only categories stay empty without a key. The three free
+      // catalogs (JAV censored, JAV uncensored, Others) list every title.
+      // Playback of anything older than the newest free window is the
+      // premium-notice clip, decided in /stream.
       if (!paid && PAID_ONLY_CATEGORIES.includes(catalogId)) {
         return NextResponse.json({ metas: [] }, { headers: NO_STORE });
       }
-      const catalog = bundledCatalog(rawCatalogId, skip, paid ? undefined : FREE_CATALOG_SIZE, search, genre, year);
+      const catalog = bundledCatalog(rawCatalogId, skip, undefined, search, genre, year);
       const body = withPublicPosters(catalog, "catalog", publicOrigin(req, url));
       return NextResponse.json(body, { headers: NO_STORE });
     }
@@ -401,11 +402,11 @@ export async function GET(req, { params }) {
           throw e;
         }
       }
-      // Free tier gets its own meta view: only the newest FREE_CATALOG_SIZE
-      // titles per category, so free meta can't leak paid titles.
+      // Free users can open any title in the free catalogs. Paid-only
+      // categories still 404 so those boards stay locked.
       if (!paid) {
         const db = getRouteDb();
-        if (!db || !isInFreeSet(db, id)) {
+        if (!db || !canBrowseFree(db, id)) {
           return NextResponse.json({ error: "Not found" }, { status: 404 });
         }
       }
@@ -592,6 +593,25 @@ export async function GET(req, { params }) {
     if (seg0 === "stream") {
       const rel = p.join("/");
       const titleCode = String(p[2] || "").replace(/\.json$/i, "");
+      // Free catalogs are fully browsable. A title past the newest free
+      // window plays a short notice instead of the debrid file.
+      if (!paid) {
+        const db = getRouteDb();
+        if (db && canBrowseFree(db, titleCode) && !isInFreeSet(db, titleCode)) {
+          return NextResponse.json(
+            {
+              streams: [
+                {
+                  name: "Premium\nNotice",
+                  description: "Premium members only\nSubscribe today",
+                  url: `${publicOrigin(req, url)}/premium-only.mp4`,
+                },
+              ],
+            },
+            { headers: NO_STORE },
+          );
+        }
+      }
       // hnt episode refs (hnt:<series_key>:<n>) are live SQLite rows, not static
       // addon files — skip the static-file fetch (which 404s and early-returns
       // empty streams) and build the stream list from the DB below.

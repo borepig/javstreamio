@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { FREE_CATALOG_SIZE, isInFreeSet, openTitlesDb, queryCatalog, querySeriesList, querySeriesMeta, queryTitle, searchText, seriesDisplayName } from "./titles-db.js";
+import { FREE_CATALOG_SIZE, canBrowseFree, isInFreeSet, openTitlesDb, queryCatalog, querySeriesList, querySeriesMeta, queryTitle, searchText, seriesDisplayName } from "./titles-db.js";
 
 function createTitlesSchema(db) {
   db.exec(`
@@ -280,6 +280,16 @@ test("isInFreeSet: meta rows first, then newest FREE_CATALOG_SIZE in the free se
     assert.equal(isInFreeSet(db, `jav:TST-${n}`), false, `TST-${n} should be outside free set`);
   }
   assert.equal(isInFreeSet(db, "jav:missing"), false);
+  assert.equal(canBrowseFree(db, "jav:TST-020"), true);
+  assert.equal(canBrowseFree(db, "jav:missing"), false);
+  db.prepare(`INSERT INTO titles (id, category, name, posted_at) VALUES (?, ?, ?, ?)`).run(
+    "hk:cat3-1",
+    "hongkong",
+    "Locked",
+    "2026-11-03",
+  );
+  assert.equal(canBrowseFree(db, "hk:cat3-1"), false);
+  assert.equal(isInFreeSet(db, "hk:cat3-1"), false);
 });
 
 function hntSeriesDb() {

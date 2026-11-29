@@ -391,9 +391,9 @@ export function queryTitle(db, id) {
   return mapTitleRow(row);
 }
 
-// Free tier size: the newest N titles per category. Paid tier gets the full
-// catalog/meta; free users only ever see this capped set, so the free meta
-// view can't leak paid titles.
+// Free playback window: the newest N titles per free category actually play.
+// Free users can browse the rest of those categories; opening an older title
+// returns the premium-notice clip instead of a debrid stream.
 export const FREE_CATALOG_SIZE = 15;
 
 // Paid-only categories: never part of the free tier — free users get an
@@ -410,6 +410,14 @@ export const PAID_ONLY_CATEGORIES = [
   // korean, chinese stay paused: re-add their names here when
   // their metadata sources are vetted and redone.
 ];
+
+// A free user may open this title's page. Paid-only categories stay hidden.
+export function canBrowseFree(db, id) {
+  const want = decodeURIComponent(String(id || "").replace(/\.json$/, ""));
+  const row = db.prepare("SELECT category FROM titles WHERE id = ?").get(want);
+  if (!row) return false;
+  return !PAID_ONLY_CATEGORIES.includes(row.category);
+}
 
 // Is this title inside the free (newest FREE_CATALOG_SIZE per category) set?
 // Rank = number of same-category titles strictly ahead of it in the
