@@ -33,11 +33,9 @@ const LS_DEVICE = "jsio_device_id";
 // Live home moved off Vercel (402 team fair-use block) to the user's EC2 +
 // DynDNS domain. Keep this in sync with debrid-app/aws/cloudformation.yaml.
 const ADDON_BASE = "https://javstremio.ddns.net";
-// Buy Me a Coffee payment links (borepig). After payment, a pool key is
-// issued via scripts/issue-key.mjs and emailed to the buyer.
 // Buy Me a Coffee page. Preset amounts are not wired to $1.99 / $49 yet,
-// so the buttons open the page rather than the old $10 extra.
-const BMAC_URL = "https://buymeacoffee.com/borepig";
+// so the buttons open the page rather than a fixed extra.
+const BMAC_URL = "https://buymeacoffee.com/javstremio";
 const SPECIAL_END = Date.parse("2026-12-24T23:59:59+11:00");
 
 function pad(n) {
