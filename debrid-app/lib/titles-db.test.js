@@ -119,6 +119,27 @@ test("korea lists sehuatang covers before generated cards", () => {
   assert.deepEqual(ids, ["hk:cat3-real", "hk:cat3-dead", "hk:cat3-ai"]);
 });
 
+test("japan and korea keep one copy of the same film name", () => {
+  const db = memoryDb();
+  const insert = db.prepare(`
+    INSERT INTO titles (id, category, name, forum_poster, posted_at, search_text)
+    VALUES (?, ?, ?, ?, ?, '')
+  `);
+  insert.run("hk:cat3-small", "japan", "禁忌 [MP4/1.02GB]", "https://b23.pid505st.cc/a.png", "2026-06-01");
+  insert.run("hk:cat3-big", "japan", "禁忌 [MKV/3GB]", "https://img6.uploadhouse.com/a.jpg", "2026-11-01");
+  insert.run("hk:cat3-other", "japan", "女之穴 [MP4/1.5GB]", "https://www.imgccc.com/a.jpg", "2026-05-01");
+  insert.run("hk:cat3-blank1", "korea", "[MP4/1.2GB]", "", "2026-01-01");
+  insert.run("hk:cat3-blank2", "korea", "[MP4/1.2GB]", "", "2026-02-01");
+  assert.deepEqual(
+    queryCatalog(db, { catalogId: "japan", page: 10 }).map((row) => row.id),
+    ["hk:cat3-small", "hk:cat3-other"],
+  );
+  assert.deepEqual(
+    queryCatalog(db, { catalogId: "korea", page: 10 }).map((row) => row.id),
+    ["hk:cat3-blank2", "hk:cat3-blank1"],
+  );
+});
+
 test("queryCatalog puts metadata titles first, bare titles last", () => {
   const db = memoryDb();
   const first = queryCatalog(db, { catalogId: "jav-censored", skip: 0, page: 2 });

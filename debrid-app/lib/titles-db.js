@@ -240,6 +240,29 @@ function dedupeHongkong(rows) {
   return [...best.values()];
 }
 
+// Same film name, one row. A cover that still loads beats a larger copy
+// whose image is gone. A name that is only a file size does not match.
+function betterCat3Copy(a, b) {
+  const ar = properCat3Poster(a);
+  const br = properCat3Poster(b);
+  if (ar !== br) return ar ? a : b;
+  const as = fileBytes(a.name);
+  const bs = fileBytes(b.name);
+  if (as !== bs) return as > bs ? a : b;
+  if ((a.posted_at || "") !== (b.posted_at || "")) return (a.posted_at || "") > (b.posted_at || "") ? a : b;
+  return String(a.id) > String(b.id) ? a : b;
+}
+
+function dedupeCat3(rows) {
+  const best = new Map();
+  for (const row of rows) {
+    const key = hongkongFilmKey(row.name) || row.id;
+    const prev = best.get(key);
+    if (!prev || betterCat3Copy(row, prev) === row) best.set(key, row);
+  }
+  return [...best.values()];
+}
+
 function compareHongkong(a, b) {
   const group = (realHongkongPoster(a) ? 0 : 1) - (realHongkongPoster(b) ? 0 : 1);
   if (group) return group;
@@ -340,7 +363,7 @@ export function queryCatalog(db, { catalogId, skip = 0, page = 80, search = "", 
   if (category === "japan" || category === "korea") {
     const start = Number(skip) || 0;
     const limit = Number(page) || 80;
-    return db.prepare(sql).all(...params)
+    return dedupeCat3(db.prepare(sql).all(...params))
       .sort((a, b) => {
         const group = (properCat3Poster(a) ? 0 : 1) - (properCat3Poster(b) ? 0 : 1);
         if (group) return group;
