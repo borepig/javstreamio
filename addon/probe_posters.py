@@ -26,6 +26,14 @@ def digital_ps(title_id: str) -> str:
     return f"https://pics.dmm.co.jp/digital/video/{code}/{code}ps.jpg"
 
 
+def response_is_stub(final_url: str, size: int) -> bool:
+    """DMM answers a missing jacket with a redirect to now_printing.jpg."""
+    url = (final_url or "").lower()
+    if "now_printing" in url or "noimage" in url:
+        return True
+    return size < STUB_PS
+
+
 def is_stub(url: str) -> bool:
     req = urllib.request.Request(url, headers=UA)
     try:
@@ -34,9 +42,19 @@ def is_stub(url: str) -> bool:
             final = resp.geturl()
     except Exception:
         return True
-    if "now_printing" in final or "noimage" in final:
-        return True
-    return len(data) < STUB_PS
+    return response_is_stub(final, len(data))
+
+
+def flag_stubs(conn, ids: list[str], workers: int = 8) -> list[str]:
+    """Mark new rows whose DMM poster is the NOW PRINTING placeholder.
+
+    The catalog then skips pics.dmm.co.jp and serves the FourHoi jacket.
+    """
+    stubs = probe_ids(ids, workers)
+    if stubs:
+        conn.executemany("UPDATE titles SET dmm_missing=1 WHERE id=?", [(title_id,) for title_id in stubs])
+        conn.commit()
+    return stubs
 
 
 def probe_ids(ids: list[str], workers: int) -> list[str]:

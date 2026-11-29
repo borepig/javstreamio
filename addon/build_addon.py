@@ -34,7 +34,7 @@ TITLES_JSON = ROOT / "debrid-app" / "data" / "titles.json"
 TITLES_SQLITE = ROOT / "debrid-app" / "data" / "titles.sqlite"
 CATALOG_ID = "jav103"  # legacy alias of jav-censored
 ADDON_ID = "community.javstremio"
-VERSION = "0.5.120"
+VERSION = "0.5.121"
 CATALOG_LIMIT = 200
 # Free tier (debrid-app/lib/titles-db.js) serves the newest FREE_CATALOG_SIZE
 # titles per category; the JavDB free-set enrichment fetches exactly those.
@@ -799,6 +799,7 @@ def scrape_new_to_sqlite(
     base = "https://sehuatang.org/"
     site = Site()
     added = 0
+    added_ids: list[str] = []
     pages_done = 0
     caught_up_page = 0
     first_url = base + "forum-103-1.html"
@@ -856,12 +857,27 @@ def scrape_new_to_sqlite(
                     continue
                 existing.add(meta_id)
                 added += 1
+                added_ids.append(meta_id)
                 new_in_page += 1
             pages_done = page_no
             if new_in_page == 0:
                 caught_up_page = page_no
                 print(f"caught up at page {page_no}: no new titles; stopping")
                 break
+        if added_ids:
+            # A brand-new code often has no DMM jacket yet. DMM then
+            # redirects to now_printing.jpg, which is what Stremio shows
+            # until dmm_missing sends the catalog to the FourHoi cover.
+            try:
+                from probe_posters import flag_stubs
+                stubs = flag_stubs(conn, added_ids)
+                print(
+                    f"now-printing posters flagged: {len(stubs)}"
+                    + (f" ({', '.join(stubs)})" if stubs else ""),
+                    flush=True,
+                )
+            except Exception as exc:
+                print(f"now-printing probe failed: {exc}", file=sys.stderr)
         conn.close()
     finally:
         site.close()

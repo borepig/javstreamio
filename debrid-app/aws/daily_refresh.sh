@@ -60,7 +60,7 @@ json.dump(m, open(p, "w"), indent=2, ensure_ascii=False)
 PY
 
   # Local DB is in WAL journal mode: fold the WAL into the base file so the
-  # committed blob (what EC2 pulls) actually contains the new writes.
+  # copy sent to EC2 actually contains the new writes.
   $PYTHON - <<'PY'
 import sqlite3
 con = sqlite3.connect("debrid-app/data/titles.sqlite")
@@ -68,11 +68,38 @@ print("wal_checkpoint:", con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone
 con.close()
 PY
 
-  git add debrid-app/data/titles.sqlite data/forum-103-all.jsonl data/forum-107-all.jsonl \
-          addon/build_addon.py addon/manifest.json debrid-app/lib/version.js
-  git commit -m "daily: +$ADDED titles (hnt + JAV + cat3); bump $NEXT"
-  git push origin main
+  # titles.sqlite is over GitHub's 100MB limit. Committing it makes the
+  # push fail, and the old `git reset --hard` then put the previous
+  # database back on the server (NOW PRINTING covers included).
+  git add data/forum-103-all.jsonl data/forum-107-all.jsonl \
+          addon/build_addon.py addon/manifest.json debrid-app/lib/version.js \
+          debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py
+  git commit -m "daily: +$ADDED titles (hnt + JAV + cat3); bump $NEXT" || echo "nothing to commit"
+  # Publish from origin/main. `git push origin main` also sends an older
+  # local commit whose titles.sqlite is over GitHub's 100MB limit, so the
+  # whole push is rejected and the server never gets the version bump.
   echo "--- EC2 deploy ---"
-  $EC2 "cd /opt/javstreamio && git fetch origin && git reset --hard origin/main && DOMAIN=javstremio.ddns.net sudo bash ./debrid-app/aws/deploy.sh"
+  git fetch origin
+  rm -rf /tmp/jav-publish
+  git worktree add --detach /tmp/jav-publish origin/main
+  git archive HEAD data/forum-103-all.jsonl data/forum-107-all.jsonl \
+      addon/build_addon.py addon/manifest.json debrid-app/lib/version.js \
+      debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py \
+    | tar -C /tmp/jav-publish -x
+  git -C /tmp/jav-publish add data/forum-103-all.jsonl data/forum-107-all.jsonl \
+      addon/build_addon.py addon/manifest.json debrid-app/lib/version.js \
+      debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py
+  if git -C /tmp/jav-publish diff --cached --quiet; then
+    echo "nothing to publish"
+  elif git -C /tmp/jav-publish commit -m "daily: +$ADDED titles (hnt + JAV + cat3); bump $NEXT" \
+      && git -C /tmp/jav-publish push origin HEAD:main; then
+    $EC2 "cd /opt/javstreamio && git fetch origin && git pull --ff-only origin main && DOMAIN=javstremio.ddns.net sudo bash ./debrid-app/aws/deploy.sh"
+  else
+    echo "push failed; leaving the server checkout in place"
+  fi
+  git worktree remove --force /tmp/jav-publish || true
+  echo "--- copy titles.sqlite (not via git) ---"
+  scp -i "$SSH_KEY" -o StrictHostKeyChecking=yes debrid-app/data/titles.sqlite ubuntu@184.196.196.42:/tmp/titles.sqlite
+  $EC2 "sudo pm2 stop javstreamio-debrid && sudo rm -f /opt/javstreamio/debrid-app/data/titles.sqlite-wal /opt/javstreamio/debrid-app/data/titles.sqlite-shm && sudo mv /tmp/titles.sqlite /opt/javstreamio/debrid-app/data/titles.sqlite && cd /opt/javstreamio/debrid-app && sudo pm2 start aws/pm2.ecosystem.json"
   echo "=== done: $ADDED new titles live at https://javstremio.ddns.net (version $NEXT) ==="
 } 2>&1 | tee -a "$LOG"
