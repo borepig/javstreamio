@@ -101,6 +101,9 @@ export default function Page() {
   const [ready, setReady] = useState(false);
   const [trialMsg, setTrialMsg] = useState("");
   const [covers, setCovers] = useState({});
+  const [pikpakEmail, setPikpakEmail] = useState("");
+  const [pikpakPass, setPikpakPass] = useState("");
+  const [pikpakMsg, setPikpakMsg] = useState("");
 
   useEffect(() => {
     const s = localStorage.getItem(LS_SERVICE);
@@ -147,6 +150,35 @@ export default function Page() {
   const addonUrl = `${ADDON_BASE}/manifest.json${query}`;
   const stremioUrl = `stremio://${ADDON_BASE.replace(/^https:\/\//, "")}/manifest.json${query}`;
   const webInstall = `https://web.stremio.com/#/addons?addon=${encodeURIComponent(addonUrl)}`;
+
+  function chooseService(id) {
+    setService(id);
+    setPikpakMsg("");
+    if (id === "pikpak" && key && !key.startsWith("ppref.")) setKey("");
+    if (id !== "pikpak" && key.startsWith("ppref.")) setKey("");
+  }
+
+  async function signInPikpak(event) {
+    event.preventDefault();
+    setPikpakMsg("Signing in…");
+    try {
+      const res = await fetch("/api/pikpak/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: pikpakEmail, password: pikpakPass }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.refreshToken) {
+        setPikpakMsg(data.error || "Login failed");
+        return;
+      }
+      setKey("ppref." + data.refreshToken);
+      setPikpakPass("");
+      setPikpakMsg("Signed in");
+    } catch {
+      setPikpakMsg("Login failed");
+    }
+  }
 
   async function copyAddon() {
     if (!addonUrl) return;
@@ -302,22 +334,52 @@ export default function Page() {
       <section className="card">
         <label>
           Debrid service
-          <select value={service} onChange={(e) => setService(e.target.value)}>
+          <select value={service} onChange={(e) => chooseService(e.target.value)}>
             {SERVICES.map((s) => (
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
           </select>
         </label>
 
-        <label>
-          API key
-          <input
-            type="password"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder="Paste your debrid API key"
-          />
-        </label>
+        {service === "pikpak" ? (
+          <>
+            <label>
+              PikPak email
+              <input
+                value={pikpakEmail}
+                onChange={(e) => setPikpakEmail(e.target.value)}
+                autoComplete="username"
+                placeholder="Email"
+              />
+            </label>
+            <label>
+              PikPak password
+              <input
+                type="password"
+                value={pikpakPass}
+                onChange={(e) => setPikpakPass(e.target.value)}
+                autoComplete="current-password"
+                placeholder="Password"
+              />
+            </label>
+            <button type="button" onClick={signInPikpak} disabled={!pikpakEmail || !pikpakPass}>
+              Sign in
+            </button>
+            {pikpakMsg || key.startsWith("ppref.") ? (
+              <span className="free-note">{pikpakMsg || "Signed in"}</span>
+            ) : null}
+          </>
+        ) : (
+          <label>
+            API key
+            <input
+              type="password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="Paste your debrid API key"
+            />
+          </label>
+        )}
 
         <label>
           Paid key

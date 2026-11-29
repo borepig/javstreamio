@@ -1,0 +1,187 @@
+import { createHash } from "node:crypto";
+
+// Public web-client values used by PikPak's own site and by rclone.
+const CLIENT_ID = "YUMx5nI8ZU8Ap8pm";
+const CLIENT_SECRET = "dbw2OtmVEeuUvIptb1Coyg";
+const CLIENT_VERSION = "2.0.0";
+const PACKAGE_NAME = "mypikpak.com";
+const USER_API = "https://user.mypikpak.com";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36";
+const ALGORITHMS = [
+  "C9qPpZLN8ucRTaTiUMWYS9cQvWOE",
+  "+r6CQVxjzJV6LCV",
+  "F",
+  "pFJRC",
+  "9WXYIDGrwTCz2OiVlgZa90qpECPD6olt",
+  "/750aCr4lm/Sly/c",
+  "RB+DT/gZCrbV",
+  "",
+  "CyLsf7hdkIRxRm215hl",
+  "7xHvLi2tOYP0Y92b",
+  "ZGTXXxu8E/MIWaEDB+Sm/",
+  "1UI3",
+  "E7fP5Pfijd+7K+t6Tg/NhuLq0eEUVChpJSkrKxpO",
+  "ihtqpG6FMt65+Xk+tWUH2",
+  "NhXXU9rg4XXdzo7u5o",
+];
+
+const REFRESH_PREFIX = "ppref.";
+const sessions = new Map();
+
+export function pikpakRefreshCredential(refreshToken) {
+  return REFRESH_PREFIX + String(refreshToken || "");
+}
+
+export function isPikpakRefreshCredential(credential) {
+  return String(credential || "").startsWith(REFRESH_PREFIX);
+}
+
+function deviceIdFor(seed) {
+  return createHash("md5").update(String(seed)).digest("hex");
+}
+
+function captchaSign(deviceId) {
+  const timestamp = String(Date.now());
+  let str = CLIENT_ID + CLIENT_VERSION + PACKAGE_NAME + deviceId + timestamp;
+  for (const alg of ALGORITHMS) {
+    str = createHash("md5").update(str + alg).digest("hex");
+  }
+  return { timestamp, captcha_sign: "1." + str };
+}
+
+async function postJson(url, body, headers) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": UA, ...headers },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function fail(data, fallback) {
+  const err = new Error(data?.error_description || data?.error || fallback);
+  err.authError = true;
+  return err;
+}
+
+async function initCaptcha({ action, deviceId, username, userId }) {
+  const meta = username
+    ? { username }
+    : {
+        ...captchaSign(deviceId),
+        client_version: CLIENT_VERSION,
+        package_name: PACKAGE_NAME,
+        user_id: userId || "",
+      };
+  const { data } = await postJson(
+    `${USER_API}/v1/shield/captcha/init?client_id=${CLIENT_ID}`,
+    {
+      action,
+      captcha_token: "",
+      client_id: CLIENT_ID,
+      device_id: deviceId,
+      meta,
+    },
+    { "X-Device-Id": deviceId },
+  );
+  if (data.url) {
+    throw fail(data, "PikPak is asking for a captcha. Log in at mypikpak.com, then try again.");
+  }
+  if (!data.captcha_token) throw fail(data, "PikPak captcha failed");
+  return data.captcha_token;
+}
+
+export async function pikpakLogin(username, password) {
+  const user = String(username || "").trim();
+  if (!user || !password) throw fail({}, "Enter your PikPak email and password.");
+  const deviceId = deviceIdFor(user.toLowerCase());
+  const captcha = await initCaptcha({ action: "POST:/v1/auth/signin", deviceId, username: user });
+  const { data } = await postJson(
+    `${USER_API}/v1/auth/signin?client_id=${CLIENT_ID}`,
+    {
+      username: user,
+      password,
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
+      captcha_token: captcha,
+    },
+    { "X-Device-Id": deviceId, "X-Captcha-Token": captcha },
+  );
+  if (!data.access_token || !data.refresh_token) throw fail(data, "PikPak login failed");
+  const session = {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    userId: data.sub || "",
+    deviceId,
+    captchaToken: captcha,
+    exp: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+  };
+  sessions.set(data.refresh_token, session);
+  return { refreshToken: data.refresh_token };
+}
+
+async function refreshSession(refreshToken) {
+  const deviceId = deviceIdFor(refreshToken);
+  const { data } = await postJson(
+    `${USER_API}/v1/auth/token?client_id=${CLIENT_ID}`,
+    {
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    },
+    { "X-Device-Id": deviceId },
+  );
+  if (!data.access_token) throw fail(data, "PikPak login expired. Sign in again.");
+  const userId = data.sub || "";
+  let captchaToken = "";
+  try {
+    captchaToken = await initCaptcha({
+      action: "GET:/drive/v1/tasks",
+      deviceId,
+      userId,
+    });
+  } catch {
+    captchaToken = "";
+  }
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || refreshToken,
+    userId,
+    deviceId,
+    captchaToken,
+    exp: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+  };
+}
+
+export async function pikpakHeaders(credential) {
+  const raw = String(credential || "");
+  if (!isPikpakRefreshCredential(raw)) {
+    return { headers: { Authorization: `Bearer ${raw}` } };
+  }
+  const original = raw.slice(REFRESH_PREFIX.length);
+  try {
+    let session = sessions.get(original);
+    if (!session || session.exp < Date.now() + 60_000) {
+      session = await refreshSession(session?.refreshToken || original);
+      sessions.set(original, session);
+    }
+  const headers = {
+    Authorization: `Bearer ${session.accessToken}`,
+    "User-Agent": UA,
+    "X-Device-Id": session.deviceId,
+  };
+    if (session.captchaToken) headers["X-Captcha-Token"] = session.captchaToken;
+    return { headers };
+  } catch (e) {
+    return { authError: true, error: e.message || "PikPak login expired. Sign in again." };
+  }
+}

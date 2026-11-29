@@ -15,6 +15,7 @@ import {
   torrentRows,
   unwrapTorrent,
 } from "./stream-format.js";
+import { pikpakHeaders } from "./pikpak-auth.js";
 
 async function http(method, url, { headers = {}, body = null, params = {} } = {}) {
   const u = new URL(url);
@@ -359,7 +360,7 @@ export function rdShouldServeCachingClip(played) {
 }
 
 export const PIKPAK_AUTH_ERROR =
-  "PikPak rejected this token. Paste access_token from the PikPak login, not the login token, then reinstall the addon.";
+  "PikPak rejected this login. Sign in with your PikPak email and password at javstremio.ddns.net, then reinstall the addon.";
 
 // PikPak's login response includes a JWT that looks like a key but is the
 // login token (it carries at_hash). The drive API only accepts access_token.
@@ -902,7 +903,9 @@ function pikpakTaskUrl(t) {
 }
 
 async function pikpak(apiKey, infoHash, magnet) {
-  const H = { Authorization: `Bearer ${apiKey}` };
+  const auth = await pikpakHeaders(apiKey);
+  if (auth.authError) return { success: false, authError: true, error: auth.error || PIKPAK_AUTH_ERROR };
+  const H = auth.headers;
   const hash = String(infoHash || "").toLowerCase();
   const magnetLink = magnet || (hash ? `magnet:?xt=urn:btih:${hash}` : "");
   if (!magnetLink) return { success: false, error: "PikPak: missing magnet" };
@@ -926,7 +929,9 @@ async function pikpak(apiKey, infoHash, magnet) {
 }
 
 export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } = {}) {
-  const H = { Authorization: `Bearer ${apiKey}` };
+  const auth = await pikpakHeaders(apiKey);
+  if (auth.authError) return { success: false, added: false, cached: false, authError: true, error: auth.error || PIKPAK_AUTH_ERROR };
+  const H = auth.headers;
   const hash = String(infoHash || "").toLowerCase();
   try {
     // The offline task's file_id points to a FOLDER, not the video. The
@@ -1122,7 +1127,9 @@ export async function lookupDebridCache(service, apiKey, infoHash, opts = {}) {
       return { cached: Boolean(ready) };
     }
     if (svc === "pikpak") {
-      const H = { Authorization: `Bearer ${apiKey}` };
+      const auth = await pikpakHeaders(apiKey);
+      if (auth.authError) return { cached: false, authError: true };
+      const H = auth.headers;
       const r = await getJSON(`${PP_BASE}/drive/v1/tasks`, {
         headers: H,
         params: { type: "offline", limit: "200" },
