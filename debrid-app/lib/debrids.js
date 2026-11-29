@@ -354,8 +354,32 @@ export function rdIsReady(info) {
 }
 
 export function rdShouldServeCachingClip(played) {
-  if (!played || played.url) return false;
+  if (!played || played.url || played.authError) return false;
   return Boolean(played.added) && played.cached === false;
+}
+
+export const PIKPAK_AUTH_ERROR =
+  "PikPak rejected this token. Paste access_token from the PikPak login, not the login token, then reinstall the addon.";
+
+// PikPak's login response includes a JWT that looks like a key but is the
+// login token (it carries at_hash). The drive API only accepts access_token.
+export function pikpakTokenProblem(token) {
+  const parts = String(token || "").split(".");
+  if (parts.length < 3) return "";
+  try {
+    const json = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    if (json && json.at_hash) return PIKPAK_AUTH_ERROR;
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function pikpakRejected(resp) {
+  const body = resp && resp.body;
+  if (!resp) return false;
+  if (resp.status === 401) return true;
+  return Boolean(body && (body.error === "unauthenticated" || body.error_code === 16));
 }
 
 export function rdTitleCode(value) {
@@ -892,6 +916,7 @@ async function pikpak(apiKey, infoHash, magnet) {
     },
     { headers: H },
   );
+  if (pikpakRejected(added)) return { success: false, authError: true, error: PIKPAK_AUTH_ERROR };
   const task = added.body && added.body.task;
   const torrentId = task && task.id;
   const fileId = task && task.file_id;
@@ -949,6 +974,9 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
         headers: H,
         params: { type: "offline", limit: "200" },
       });
+      if (pikpakRejected(tasks)) {
+        return { success: false, added: false, cached: false, authError: true, error: PIKPAK_AUTH_ERROR };
+      }
       const rows = (tasks.body && tasks.body.tasks) || [];
       const complete = "PHASE_TYPE_COMPLETE";
       // The stream URL carries the offline task's task.id as torrent_id (set by
@@ -979,7 +1007,15 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
         fid = String(ensured.fileId || "");
         existingTaskId = String(ensured.torrentId || "");
       }
-      if (!fid && !existingTaskId) return { success: false, added: true, cached: false, error: "PikPak: could not find or add the file" };
+      if (!fid && !existingTaskId) {
+        return {
+          success: false,
+          added: false,
+          cached: false,
+          authError: Boolean(ensured.authError),
+          error: ensured.error || "PikPak: could not find or add the file",
+        };
+      }
     }
 
     // Poll an in-flight offline task until it completes and yields a file_id,
@@ -1091,6 +1127,7 @@ export async function lookupDebridCache(service, apiKey, infoHash, opts = {}) {
         headers: H,
         params: { type: "offline", limit: "200" },
       });
+      if (pikpakRejected(r)) return { cached: false, authError: true };
       const rows = (r.body && r.body.tasks) || [];
       // Match by the hash embedded in each task's params.url, but prefer a
       // COMPLETED task: the list is dominated by PHASE_TYPE_ERROR entries, so

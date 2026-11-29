@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolvePikpakPlay, lookupDebridCache } from "./debrids.js";
+import { resolvePikpakPlay, lookupDebridCache, pikpakTokenProblem, rdShouldServeCachingClip } from "./debrids.js";
 
 // infoHash from the live probe: two COMPLETED tasks shared this hash.
 const HASH = "a5a89220191128a549c76eadddc4726a63164d1b";
@@ -291,4 +291,31 @@ test("lookupDebridCache(pikpak) reports cached only when a completed task exists
   restore();
   assert.equal(miss.cached, false);
   assert.equal(miss.fileId, "FID-ERR");
+});
+
+test("a rejected PikPak token is not played as the caching clip", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 401,
+    headers: new Headers(),
+    text: async () => JSON.stringify({ error: "unauthenticated", error_code: 16 }),
+  });
+  try {
+    const played = await resolvePikpakPlay(KEY, { infoHash: HASH });
+    assert.equal(played.authError, true);
+    assert.equal(played.added, false);
+    assert.equal(rdShouldServeCachingClip(played), false);
+    const look = await lookupDebridCache("pikpak", KEY, HASH);
+    assert.equal(look.authError, true);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("a PikPak login token is not an access token", () => {
+  const body = Buffer.from(JSON.stringify({ at_hash: "abc", sub: "user" })).toString("base64url");
+  assert.ok(pikpakTokenProblem(`eyJhbGciOiJub25lIn0.${body}.sig`));
+  const access = Buffer.from(JSON.stringify({ scope: "files:read" })).toString("base64url");
+  assert.equal(pikpakTokenProblem(`eyJhbGciOiJub25lIn0.${access}.sig`), "");
 });

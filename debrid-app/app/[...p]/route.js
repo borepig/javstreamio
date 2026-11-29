@@ -20,7 +20,7 @@ import { createHash } from "crypto";
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
-import { lookupDebridCache, resolveDebrid, resolvePlay, unlockRdLinks, rdShouldServeCachingClip } from "../../lib/debrids.js";
+import { lookupDebridCache, resolveDebrid, resolvePlay, unlockRdLinks, rdShouldServeCachingClip, pikpakTokenProblem, PIKPAK_AUTH_ERROR } from "../../lib/debrids.js";
 import { buildAddonStreams, includeDebridRow, STREAM_CACHE_HINTS } from "../../lib/stream-format.js";
 import { proxyM3u8, proxySegment, rewritePlaylist } from "../../lib/lulustream.js";
 import { ADDON_ID, ADDON_NAME, ADDON_VERSION } from "../../lib/version.js";
@@ -685,12 +685,43 @@ export async function GET(req, { params }) {
       let torrentId = "";
       let fileId = "";
       let resolvedUrl = "";
+      const pikpakProblem = String(service || "").toLowerCase().includes("pikpak")
+        ? pikpakTokenProblem(token)
+        : "";
+      if (pikpakProblem) {
+        return NextResponse.json(
+          {
+            streams: [
+              {
+                name: "PikPak\nToken",
+                description: pikpakProblem,
+                externalUrl: publicOrigin(req, url),
+              },
+            ],
+          },
+          { headers: NO_STORE },
+        );
+      }
       if (service && token && infoHash) {
         const look = await withTimeout(
           lookupDebridCache(service, token, infoHash, { titleCode: rowCode }),
           5000,
           { cached: false },
         );
+        if (look && look.authError) {
+          return NextResponse.json(
+            {
+              streams: [
+                {
+                  name: "PikPak\nToken",
+                  description: PIKPAK_AUTH_ERROR,
+                  externalUrl: publicOrigin(req, url),
+                },
+              ],
+            },
+            { headers: NO_STORE },
+          );
+        }
         cached = Boolean(look && look.cached);
         torrentId = (look && look.torrentId) || "";
         fileId = (look && look.fileId) || "";
