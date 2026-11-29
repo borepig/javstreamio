@@ -437,9 +437,11 @@ export async function GET(req, { params }) {
         if (jacket) return jacket;
       }
       // Cat III covers. Hong Kong tries a looked-up cover before the
-      // sehuatang image. Japan and Korea use the sehuatang image, then a
-      // retail jacket, then the generated file. A QR card or a dead host is a miss.
-      if (item && (item.category === "hongkong" || item.category === "japan" || item.category === "korea")) {
+      // sehuatang image. Japan, Korea, France, and the other Cat III
+      // catalogs use the sehuatang image, then a stored cover, then the
+      // generated file. A QR card or a dead host is a miss.
+      const forumFirst = item && (item.category === "japan" || item.category === "korea" || item.category === "france" || item.category === "cat3-others");
+      if (item && (item.category === "hongkong" || forumFirst)) {
         const serveStored = async () => {
           if (!item.poster || /javstremio\.ddns\.net/i.test(item.poster)) return null;
           try {
@@ -462,13 +464,16 @@ export async function GET(req, { params }) {
           const forum = await cachedForumPoster(item.forumPoster);
           if (forum) return imageResponse(forum, sniffImageType(forum) || "image/jpeg");
         }
-        if (item.category === "japan" || item.category === "korea") {
+        if (forumFirst) {
           const stored = await serveStored();
           if (stored) return stored;
         }
         const own = await readOwnPoster(item.poster);
         if (own) return imageResponse(own, sniffImageType(own) || "image/jpeg");
-        const dir = item.category === "japan" ? "japancat3" : "hkcat3";
+        const dir = item.category === "japan" ? "japancat3"
+          : item.category === "france" ? "francecat3"
+          : item.category === "cat3-others" ? "cat3others"
+          : "hkcat3";
         try {
           const file = await readFile(path.join(process.cwd(), "public", "posters", dir, `${id}.jpg`));
           return imageResponse(file, sniffImageType(file) || "image/jpeg");

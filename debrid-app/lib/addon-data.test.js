@@ -831,6 +831,35 @@ test("Korea Cat III uses the sehuatang poster and keeps the generated card when 
   assert.equal(bare.metas[0].poster, item.poster);
 });
 
+test("France and Cat III Others use the sehuatang poster and keep the generated card when there is none", () => {
+  const france = {
+    id: "hk:cat3-7",
+    type: "movie",
+    category: "france",
+    name: "巴黎",
+    poster: "https://javstremio.ddns.net/posters/francecat3/hk:cat3-7.jpg",
+    forumPoster: "https://upload.cc/a.jpg",
+  };
+  const catalog = withPublicPosters({ metas: [france] }, "catalog", "https://javstremio.ddns.net");
+  assert.match(catalog.metas[0].poster, /^https:\/\/javstremio\.ddns\.net\/poster\/movie\/hk%3Acat3-7\?v=[0-9a-z]+$/);
+  const bare = withPublicPosters(
+    { metas: [{ ...france, forumPoster: "" }] },
+    "catalog",
+    "https://javstremio.ddns.net",
+  );
+  assert.equal(bare.metas[0].poster, france.poster);
+  const other = {
+    id: "hk:cat3-6",
+    type: "movie",
+    category: "cat3-others",
+    name: "其他",
+    poster: "https://javstremio.ddns.net/posters/cat3others/hk:cat3-6.jpg",
+    forumPoster: "https://www.imgccc.com/a.jpg",
+  };
+  const others = withPublicPosters({ metas: [other] }, "catalog", "https://javstremio.ddns.net");
+  assert.match(others.metas[0].poster, /^https:\/\/javstremio\.ddns\.net\/poster\/movie\/hk%3Acat3-6\?v=[0-9a-z]+$/);
+});
+
 test("douban posters are public art and allowed for the poster proxy", () => {
   const douban = "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2911053327.jpg";
   assert.equal(isPublicArtUrl(douban), true);

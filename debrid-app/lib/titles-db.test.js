@@ -134,6 +134,28 @@ test("a niupic link is not a real cover", () => {
   );
 });
 
+test("france and cat3-others list real covers first and keep one name", () => {
+  const db = memoryDb();
+  const insert = db.prepare(`
+    INSERT INTO titles (id, category, name, forum_poster, posted_at, search_text)
+    VALUES (?, ?, ?, ?, ?, '')
+  `);
+  insert.run("hk:cat3-fr-ai", "france", "生成", "", "2026-05-01");
+  insert.run("hk:cat3-fr-dead", "france", "死链", "https://img6.uploadhouse.com/a.jpg", "2026-11-27");
+  insert.run("hk:cat3-fr-real", "france", "真封面", "https://upload.cc/a.jpg", "2026-06-01");
+  insert.run("hk:cat3-fr-dup", "france", "真封面 [MKV/3GB]", "https://b23.07pbc.cc/a.jpg", "2026-11-01");
+  insert.run("hk:cat3-ot-real", "cat3-others", "其他", "https://www.imgccc.com/a.jpg", "2026-05-01");
+  insert.run("hk:cat3-ot-ai", "cat3-others", "卡片", "", "2026-11-20");
+  assert.deepEqual(
+    queryCatalog(db, { catalogId: "france", page: 10 }).map((row) => row.id),
+    ["hk:cat3-fr-real", "hk:cat3-fr-dead", "hk:cat3-fr-ai"],
+  );
+  assert.deepEqual(
+    queryCatalog(db, { catalogId: "cat3-others", page: 10 }).map((row) => row.id),
+    ["hk:cat3-ot-real", "hk:cat3-ot-ai"],
+  );
+});
+
 test("japan and korea keep one copy of the same film name", () => {
   const db = memoryDb();
   const insert = db.prepare(`

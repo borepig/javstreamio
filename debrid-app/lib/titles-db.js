@@ -356,10 +356,11 @@ export function queryCatalog(db, { catalogId, skip = 0, page = 80, search = "", 
       .slice(start, start + limit)
       .map(mapTitleRow);
   }
-  // Japan and Korea Cat III: a post image that still loads comes first.
-  // A stored link is not enough — uploadhouse, the 291×324 QR hosts, and
-  // the generated card all sort after the covers that still open.
-  if (category === "japan" || category === "korea") {
+  // Japan, Korea, France, and the other Cat III catalogs: a post image
+  // that still loads comes first. A stored link is not enough — dead hosts,
+  // the 291×324 QR card, and the generated card all sort after the covers
+  // that still open. One row per film name.
+  if (category === "japan" || category === "korea" || category === "france" || category === "cat3-others") {
     const start = Number(skip) || 0;
     const limit = Number(page) || 80;
     return dedupeCat3(db.prepare(sql).all(...params))

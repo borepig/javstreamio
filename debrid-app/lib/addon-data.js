@@ -502,11 +502,12 @@ function applyPublicArt(item, kind, origin) {
     delete next.fourhoiMissing;
     return next;
   }
-  // Japan and Korea Cat III: the sehuatang post image. The /poster route
-  // serves the generated card only when that image is missing.
+  // Japan, Korea, France, and the other Cat III catalogs: the sehuatang
+  // post image. The /poster route serves the generated card only when
+  // that image is missing.
   if (
     origin &&
-    (item.category === "japan" || item.category === "korea") &&
+    (item.category === "japan" || item.category === "korea" || item.category === "france" || item.category === "cat3-others") &&
     /^https?:\/\//i.test(String(item.forumPoster || ""))
   ) {
     next.poster = hongkongPosterProxy(item, origin, false);
