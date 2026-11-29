@@ -27,6 +27,9 @@ cd "$ROOT"
   echo "--- jav-censored / jav-uncensored / western / others (sehuatang forum 103) ---"
   $PYTHON addon/build_addon.py --scrape-sqlite
 
+  echo "--- jav censored/uncensored no-subtitle (forum 37 + forum 36 typeid 672) ---"
+  $PYTHON addon/scrape_nosub.py
+
   echo "--- korea / hongkong / western / japan / france / japan-photo / cat3-others (sehuatang forum 107) ---"
   $PYTHON addon/build_addon.py --scrape-hk
 
@@ -72,8 +75,10 @@ PY
   # push fail, and the old `git reset --hard` then put the previous
   # database back on the server (NOW PRINTING covers included).
   git add data/forum-103-all.jsonl data/forum-107-all.jsonl \
-          addon/build_addon.py addon/manifest.json debrid-app/lib/version.js \
-          debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py
+          addon/build_addon.py addon/scrape_nosub.py addon/manifest.json debrid-app/lib/version.js \
+          debrid-app/lib/addon-data.js debrid-app/app/page.js debrid-app/app/api/covers/route.js \
+          debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py \
+          tests/test_nosub_catalog.py
   git commit -m "daily: +$ADDED titles (hnt + JAV + cat3); bump $NEXT" || echo "nothing to commit"
   # Publish from origin/main. `git push origin main` also sends an older
   # local commit whose titles.sqlite is over GitHub's 100MB limit, so the
@@ -83,12 +88,16 @@ PY
   rm -rf /tmp/jav-publish
   git worktree add --detach /tmp/jav-publish origin/main
   git archive HEAD data/forum-103-all.jsonl data/forum-107-all.jsonl \
-      addon/build_addon.py addon/manifest.json debrid-app/lib/version.js \
+      addon/build_addon.py addon/scrape_nosub.py addon/manifest.json debrid-app/lib/version.js \
+      debrid-app/lib/addon-data.js debrid-app/app/page.js debrid-app/app/api/covers/route.js \
       debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py \
+      tests/test_nosub_catalog.py \
     | tar -C /tmp/jav-publish -x
   git -C /tmp/jav-publish add data/forum-103-all.jsonl data/forum-107-all.jsonl \
-      addon/build_addon.py addon/manifest.json debrid-app/lib/version.js \
-      debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py
+      addon/build_addon.py addon/scrape_nosub.py addon/manifest.json debrid-app/lib/version.js \
+      debrid-app/lib/addon-data.js debrid-app/app/page.js debrid-app/app/api/covers/route.js \
+      debrid-app/aws/daily_refresh.sh addon/probe_posters.py tests/test_now_printing.py \
+      tests/test_nosub_catalog.py
   if git -C /tmp/jav-publish diff --cached --quiet; then
     echo "nothing to publish"
   elif git -C /tmp/jav-publish commit -m "daily: +$ADDED titles (hnt + JAV + cat3); bump $NEXT" \

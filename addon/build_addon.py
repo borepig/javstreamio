@@ -34,7 +34,7 @@ TITLES_JSON = ROOT / "debrid-app" / "data" / "titles.json"
 TITLES_SQLITE = ROOT / "debrid-app" / "data" / "titles.sqlite"
 CATALOG_ID = "jav103"  # legacy alias of jav-censored
 ADDON_ID = "community.javstremio"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 CATALOG_LIMIT = 200
 # Free tier (debrid-app/lib/titles-db.js) serves the newest FREE_CATALOG_SIZE
 # titles per category; the JavDB free-set enrichment fetches exactly those.
@@ -77,8 +77,10 @@ PUBLIC_ART_HOSTS = ("pics.dmm.co.jp", "jdbstatic.com", "fourhoi.com", "image.mgs
 BLOCKED_ART_HOSTS = ("vercel.app", "tu.djhdhs.us", "w4kmzkm.com")
 CATALOGS = (
     ("jav-censored", "JAV Censored"),
+    ("jav-censored-nosub", "JAV Censored (No subtitle)"),
     ("jav-censored-year", "JAV Censored By Year"),
     ("jav-uncensored", "JAV Uncensored"),
+    ("jav-uncensored-nosub", "JAV Uncensored (No subtitle)"),
     ("jav-uncensored-year", "JAV Uncensored By Year"),
     ("western", "Western"),
     ("others", "Others"),
@@ -327,9 +329,9 @@ def catalog_extra(catalog_id: str) -> list[dict]:
         {"name": "search", "isRequired": False},
         {"name": "skip", "isRequired": False},
     ]
-    if catalog_id == "jav-censored":
+    if catalog_id in ("jav-censored", "jav-censored-nosub"):
         extra.append({"name": "genre", "isRequired": False, "options": JAV_CENSORED_GENRES, "optionsLimit": 1})
-    elif catalog_id == "jav-uncensored":
+    elif catalog_id in ("jav-uncensored", "jav-uncensored-nosub"):
         extra.append({"name": "genre", "isRequired": False, "options": JAV_UNCENSORED_GENRES, "optionsLimit": 1})
     else:
         extra.append({"name": "genre", "isRequired": False})
@@ -339,9 +341,9 @@ def catalog_extra(catalog_id: str) -> list[dict]:
 
 def catalog_genres(catalog_id: str) -> list[str] | None:
     """The `genres` array the client shows for a catalog (Cinemeta pattern)."""
-    if catalog_id == "jav-censored":
+    if catalog_id in ("jav-censored", "jav-censored-nosub"):
         return JAV_CENSORED_GENRES
-    if catalog_id == "jav-uncensored":
+    if catalog_id in ("jav-uncensored", "jav-uncensored-nosub"):
         return JAV_UNCENSORED_GENRES
     if catalog_id == "jav-censored-year":
         return JAV_CENSORED_YEARS
@@ -498,7 +500,12 @@ def write_titles_sqlite(titles: list[dict], dest: Path | None = None) -> Path:
 
 def jav_code_from_id(meta_id: str) -> str:
     text = str(meta_id or "")
-    return text[4:] if text.lower().startswith("jav:") else text
+    if text.lower().startswith("jav:"):
+        text = text[4:]
+    # Nosub row kept beside an existing subtitle release of the same code.
+    if text.lower().endswith("~ns"):
+        text = text[:-3]
+    return text
 
 
 def _parse_json_list(raw) -> list:
@@ -603,7 +610,12 @@ def update_sqlite_title(dest: Path, title: dict) -> None:
 # titles filed under the broad "others" and "western" categories. The
 # "western" category also holds HK Cat III titles (hk: ids), so the
 # jav:-prefix guard keeps JavDB lookups off those.
-JAV_ENRICH_CATEGORIES = ("jav-censored", "jav-uncensored")
+JAV_ENRICH_CATEGORIES = (
+    "jav-censored",
+    "jav-uncensored",
+    "jav-censored-nosub",
+    "jav-uncensored-nosub",
+)
 
 
 def _is_jav_enrich_target(row: dict) -> bool:
@@ -688,7 +700,7 @@ def merge_sqlite_casts(dest: Path, records: dict[str, dict] | None = None) -> in
     records = records if records is not None else records_by_meta_id()
     updated = 0
     for title in load_sqlite_titles(dest):
-        if title.get("category") not in ("jav-censored", "jav-uncensored"):
+        if title.get("category") not in JAV_ENRICH_CATEGORIES:
             continue
         rec = records.get(title["id"]) or {}
         fields = javdb_meta(jav_code_from_id(title["id"]), allow_network=False) or {}

@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SQLITE = ROOT / "debrid-app" / "data" / "titles.sqlite"
-CODE_RE = re.compile(r"^jav:([A-Za-z]{2,})[-_](\d+)$")
+CODE_RE = re.compile(r"^jav:([A-Za-z]{2,})[-_](\d+)(?:~ns)?$")
 STUB_PS = 4000
 UA = {"User-Agent": "javstreamio-poster-probe"}
 

@@ -1,8 +1,8 @@
 {
   "id": "community.javstremio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": "Stremio JAV Database Addon",
-  "description": "Stremio JAV Database Addon 1.0.1. This is only a metadata scraper.",
+  "description": "Stremio JAV Database Addon 1.0.2. This is only a metadata scraper.",
   "logo": "https://www.stremio.com/website/stremio-logo-small.png",
   "resources": [
     {
