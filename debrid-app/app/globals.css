@@ -59,6 +59,31 @@ h2 {
   border-radius: 4px;
   background: #0b0d10;
 }
+.notice { font-size: 13px; color: #8b93a1; line-height: 1.55; margin: 14px 0 0; }
+.clock { display: flex; gap: 8px; }
+.clock .unit { min-width: 52px; text-align: center; }
+.clock .unit b {
+  display: block;
+  background: #161a20;
+  border-radius: 4px;
+  padding: 6px 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  animation: tick 0.45s ease;
+}
+.clock .unit span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6d747f;
+}
+.clock-done { margin: 0; font-size: 12px; color: #8b93a1; }
+@keyframes tick {
+  from { transform: translateY(-8px); opacity: 0.35; }
+  to { transform: translateY(0); opacity: 1; }
+}
 
 /* Form controls */
 label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #c3ccd6; margin: 0 0 14px; }

@@ -3,13 +3,48 @@ import { useEffect, useState } from "react";
 import { ADDON_NAME, ADDON_VERSION } from "../lib/version.js";
 
 const SERVICES = [
+  { id: "pikpak", label: "PikPak (recommended)" },
   { id: "torbox", label: "Torbox" },
   { id: "real-debrid", label: "Real-Debrid" },
   { id: "alldebrid", label: "AllDebrid" },
   { id: "premiumize", label: "Premiumize" },
   { id: "debrid-link", label: "Debrid-Link" },
-  { id: "pikpak", label: "PikPak" },
 ];
+
+const SPECIAL_END = Date.parse("2026-12-24T23:59:59+11:00");
+
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+
+function Countdown() {
+  const [now, setNow] = useState(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  if (now == null) return <div className="clock" aria-hidden="true" />;
+  const left = Math.max(0, SPECIAL_END - now);
+  const total = Math.floor(left / 1000);
+  const parts = [
+    ["Days", Math.floor(total / 86400)],
+    ["Hours", Math.floor((total % 86400) / 3600)],
+    ["Min", Math.floor((total % 3600) / 60)],
+    ["Sec", total % 60],
+  ];
+  if (left === 0) return <p className="clock-done">This special has ended.</p>;
+  return (
+    <div className="clock" aria-label="Time left on the Christmas special">
+      {parts.map(([label, value]) => (
+        <div className="unit" key={label}>
+          <b key={value}>{label === "Days" ? value : pad(value)}</b>
+          <span>{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const LS_SERVICE = "jsio_debrid_service";
 const LS_KEY = "jsio_debrid_key";
@@ -28,7 +63,7 @@ const BMAC_LIFETIME_URL = "https://buymeacoffee.com/borepig?preset=10";
 const BMAC_ANNUAL_URL = "https://buymeacoffee.com/borepig?preset=10";
 
 export default function Page() {
-  const [service, setService] = useState("torbox");
+  const [service, setService] = useState("pikpak");
   const [key, setKey] = useState("");
   const [paidKey, setPaidKey] = useState("");
   const [deviceId, setDeviceId] = useState("");
@@ -92,15 +127,20 @@ export default function Page() {
       </header>
 
       <section className="card">
-        <p className="micro">Premium</p>
-        <h2>What the paid key unlocks</h2>
+        <p className="micro">Catalogs</p>
+        <h2>A look through the library</h2>
         <video
           className="preview"
-          src="/premium-preview.mp4?v=3"
+          src="/premium-preview.mp4?v=4"
           controls
           playsInline
           preload="metadata"
         />
+        <p className="notice">
+          Metadata only. We list titles and artwork — we don’t host the videos, and this
+          isn’t for playing something you don’t already have a right to watch. What
+          actually opens depends on your debrid account. PikPak is the service we recommend.
+        </p>
       </section>
 
       <section className="card tiers">
@@ -167,6 +207,7 @@ export default function Page() {
             <p className="price">
               <s>$99</s> $15 <span className="once">until 24 Dec</span>
             </p>
+            <Countdown />
             <ul>
               <li>Key never expires</li>
               <li>Christmas special until 24 Dec</li>
@@ -194,7 +235,7 @@ export default function Page() {
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
           </select>
-          <span className="hint">All 7 debrid services work on every tier.</span>
+          <span className="hint">PikPak is recommended. Which files open depends on your debrid service.</span>
         </label>
 
         <label>

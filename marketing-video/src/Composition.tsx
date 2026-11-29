@@ -84,40 +84,31 @@ const Detail: React.FC = () => {
 
 const Outro: React.FC = () => {
   const frame = useCurrentFrame();
-  const opacity = interpolate(frame, [0, 10], [0, 1], { extrapolateRight: "clamp" });
-  const price: React.CSSProperties = {
-    fontSize: 92,
-    fontWeight: 700,
-    color: INK,
-    letterSpacing: -2,
-    margin: "8px 0",
-  };
+  const fade = (start: number) =>
+    interpolate(frame, [start, start + 12], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill
       style={{
         background: BG,
-        opacity,
         fontFamily: FONT,
         color: INK,
         justifyContent: "center",
-        alignItems: "center",
+        padding: "0 140px",
       }}
     >
-      <div style={{ fontSize: 18, letterSpacing: 4, color: GOLD, fontWeight: 700 }}>PREMIUM</div>
-      <div style={{ display: "flex", gap: 140, marginTop: 28 }}>
-        <div>
-          <div style={{ color: MUTED, fontSize: 22 }}>Annual</div>
-          <div style={price}>$10</div>
-          <div style={{ fontSize: 28, color: GOLD }}>2 cups of coffee</div>
-        </div>
-        <div>
-          <div style={{ color: MUTED, fontSize: 22 }}>Lifetime</div>
-          <div style={{ fontSize: 32, color: MUTED, textDecoration: "line-through", marginBottom: -8 }}>$99</div>
-          <div style={price}>$15</div>
-          <div style={{ fontSize: 28, color: GOLD }}>Christmas special</div>
-        </div>
+      <div style={{ opacity: fade(0), fontSize: 18, letterSpacing: 4, color: GOLD, fontWeight: 700 }}>
+        METADATA ONLY
       </div>
-      <div style={{ marginTop: 48, color: MUTED, fontSize: 24 }}>Until 24 Dec</div>
+      <div style={{ opacity: fade(8), fontSize: 64, fontWeight: 700, letterSpacing: -1, marginTop: 18, maxWidth: 1400 }}>
+        We list the titles. We don’t host the videos.
+      </div>
+      <div style={{ opacity: fade(22), fontSize: 32, color: MUTED, marginTop: 28, maxWidth: 1200, lineHeight: 1.35 }}>
+        Play only what you already have a right to watch. What actually opens depends on your debrid account.
+      </div>
+      <div style={{ opacity: fade(40), marginTop: 48, fontSize: 28, color: MUTED }}>
+        Recommended service
+      </div>
+      <div style={{ opacity: fade(40), fontSize: 72, fontWeight: 700, color: GOLD, marginTop: 4 }}>PikPak</div>
     </AbsoluteFill>
   );
 };
@@ -164,7 +155,7 @@ const PremiumPreview: React.FC = () => {
         <Series.Sequence durationInFrames={50} premountFor={fps}>
           <Grid folder="cat3-others" name="Cat III Others" start={8} count={10} />
         </Series.Sequence>
-        <Series.Sequence durationInFrames={140} premountFor={fps}>
+        <Series.Sequence durationInFrames={210} premountFor={fps}>
           <Outro />
         </Series.Sequence>
       </Series>
@@ -177,7 +168,7 @@ export const MyComposition: React.FC = () => {
     <Composition
       id="PremiumPreview"
       component={PremiumPreview}
-      durationInFrames={778}
+      durationInFrames={848}
       fps={30}
       width={1920}
       height={1080}
