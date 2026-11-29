@@ -91,6 +91,18 @@ export default function Page() {
         </p>
       </header>
 
+      <section className="card">
+        <p className="micro">Premium</p>
+        <h2>What the paid key unlocks</h2>
+        <video
+          className="preview"
+          src="/premium-preview.mp4"
+          controls
+          playsInline
+          preload="metadata"
+        />
+      </section>
+
       <section className="card tiers">
         <p className="micro">Plans</p>
         <h2>Choose your access</h2>
