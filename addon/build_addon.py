@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import html as html_module
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -1031,6 +1032,15 @@ def scrape_sehuatang_hk(forum_id: int = 107, max_pages: int = 0) -> dict:
     conn = sqlite3.connect(dest)
     existing = {row[0] for row in conn.execute("SELECT id FROM titles WHERE id LIKE 'hk:cat3-%'")}
 
+    # Threads that had no magnet are remembered by id so a daily run does not
+    # re-download them on every pass. With both caches, a page whose threads
+    # are all known costs one listing fetch, so the walk can stop once it
+    # catches up with what is already stored (HK_FULL=1 forces a full crawl).
+    skip_path = ROOT / "data" / f"forum-{forum_id}-nomagnet.txt"
+    skip_ids = set(skip_path.read_text(encoding="utf-8").split()) if skip_path.exists() else set()
+    full_crawl = os.environ.get("HK_FULL") == "1"
+    idle_pages = 0
+
     base = "https://sehuatang.org/"
     site = Site()
     added = 0
@@ -1050,10 +1060,17 @@ def scrape_sehuatang_hk(forum_id: int = 107, max_pages: int = 0) -> dict:
                 break
             listing = parse_forum(listing_html, page_url)
             threads = listing["threads"]
-            payloads = site.fetch_many([t["url"] for t in threads]) if threads else []
+            pending = []
+            for thread in threads:
+                match = THREAD_ID_RE.search(thread["url"] or "")
+                tid = match.group(1) if match else ""
+                if tid and (f"hk:cat3-{tid}" in existing or tid in skip_ids):
+                    continue
+                pending.append(thread)
+            payloads = site.fetch_many([t["url"] for t in pending]) if pending else []
             by_url = {str(p["url"]): p for p in payloads}
             new_in_page = 0
-            for thread in threads:
+            for thread in pending:
                 payload = by_url.get(thread["url"])
                 if not payload:
                     continue
@@ -1062,6 +1079,11 @@ def scrape_sehuatang_hk(forum_id: int = 107, max_pages: int = 0) -> dict:
                     continue
                 rec = movie_record(html, thread)
                 if not rec or not (rec.get("magnet") or "").strip():
+                    match = THREAD_ID_RE.search(thread["url"] or "")
+                    if match and match.group(1) not in skip_ids:
+                        skip_ids.add(match.group(1))
+                        with skip_path.open("a", encoding="utf-8") as handle:
+                            handle.write(match.group(1) + "\n")
                     continue
                 meta_id = hk_meta_id(rec)
                 if meta_id in existing:
@@ -1088,6 +1110,14 @@ def scrape_sehuatang_hk(forum_id: int = 107, max_pages: int = 0) -> dict:
                 added += 1
                 new_in_page += 1
             pages_done = page_no
+            if threads and not pending and not full_crawl:
+                idle_pages += 1
+                if idle_pages >= 2:
+                    caught_up_page = page_no
+                    print(f"page {page_no}: caught up; stopping", file=sys.stderr)
+                    break
+            else:
+                idle_pages = 0
             if not threads:
                 # Reached the end of the forum (or the page was unreadable/blocked).
                 # Do NOT stop when a page's titles are merely already in the DB (a resume
