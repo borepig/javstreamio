@@ -225,7 +225,7 @@ export default function Page() {
       <video
         className="preview"
         src="/premium-preview.mp4?v=5"
-        autoPlay
+        preload="metadata"
         muted
         loop
         playsInline
