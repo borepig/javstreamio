@@ -34,7 +34,7 @@ TITLES_JSON = ROOT / "debrid-app" / "data" / "titles.json"
 TITLES_SQLITE = ROOT / "debrid-app" / "data" / "titles.sqlite"
 CATALOG_ID = "jav103"  # legacy alias of jav-censored
 ADDON_ID = "community.javstremio"
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 CATALOG_LIMIT = 200
 # Free tier (debrid-app/lib/titles-db.js) serves the newest FREE_CATALOG_SIZE
 # titles per category; the JavDB free-set enrichment fetches exactly those.
@@ -785,6 +785,82 @@ def enrich_live_sqlite(
         "filled": filled,
         "total": len(rows),
     }
+
+
+def enrich_from_javbus(dest: Path | None = None, limit: int = 0) -> dict:
+    """Fill JAV rows that have no genres from JavBus, newest first.
+
+    JavDB cache is still applied when it already matches the code. Network
+    lookups go to JavBus because javdb.com answers this host with HTTP 403.
+    """
+    from javbus import javbus_meta
+
+    dest = dest or TITLES_SQLITE
+    conn = sqlite3.connect(dest)
+    conn.row_factory = sqlite3.Row
+    placeholders = ",".join("?" * len(JAV_ENRICH_CATEGORIES))
+    pending = conn.execute(
+        f"""
+        SELECT id, category, name, description, release_info, released, runtime,
+               cast_json, genres_json, director, imdb_rating, posted_at
+        FROM titles
+        WHERE category IN ({placeholders})
+          AND lower(id) LIKE 'jav:%'
+          AND (genres_json IS NULL OR genres_json IN ('', '[]'))
+        ORDER BY posted_at DESC, id DESC
+        """,
+        JAV_ENRICH_CATEGORIES,
+    ).fetchall()
+    conn.close()
+    print(f"javbus enrich: {len(pending)} titles missing genres", flush=True)
+    fetched = 0
+    filled = 0
+    for row in pending:
+        if limit and fetched >= limit:
+            break
+        code = jav_code_from_id(row["id"])
+        fields = javdb_meta(code, allow_network=False)
+        if not cache_fits(code, fields):
+            fields = javbus_meta(code)
+            fetched += 1
+        if not cache_fits(code, fields):
+            continue
+        cast = _parse_json_list(row["cast_json"])
+        title = {
+            "id": row["id"],
+            "category": row["category"],
+            "name": row["name"] or "",
+            "description": row["description"] or "",
+            "releaseInfo": row["release_info"] or "",
+            "released": row["released"] or "",
+            "runtime": row["runtime"] or "",
+            "director": row["director"] or "",
+            "imdbRating": row["imdb_rating"] or "",
+            "posted_at": row["posted_at"] or "",
+            "cast": cast,
+        }
+        meta = apply_fields(
+            {
+                "id": title["id"],
+                "name": title["name"],
+                "description": title["description"],
+                "cast": cast,
+            },
+            fields,
+            {"titleno": code, "出演女优": " / ".join(cast)},
+        )
+        for key in ("name", "description", "cast", "genres", "director", "imdbRating", "runtime", "released"):
+            if meta.get(key):
+                title[key] = meta[key]
+        released = rfc3339_released(title.get("released"))
+        if released:
+            title["released"] = released
+            title["releaseInfo"] = released[:4]
+        update_sqlite_title(dest, title)
+        filled += 1
+        if filled == 1 or filled % 25 == 0:
+            print(f"javbus enrich: fetched={fetched} filled={filled} last={row['id']}", flush=True)
+    return {"fetched": fetched, "filled": filled, "pending": len(pending)}
 
 
 def scrape_new_to_sqlite(
@@ -1950,6 +2026,11 @@ if __name__ == "__main__":
         help="Apply JavDB cache to live SQLite, then fetch missing JAV newest-first",
     )
     parser.add_argument(
+        "--javbus",
+        action="store_true",
+        help="Fill missing JAV genres from JavBus instead of the blocked JavDB site",
+    )
+    parser.add_argument(
         "--limit",
         type=int,
         default=0,
@@ -2064,6 +2145,12 @@ if __name__ == "__main__":
             f"added={stats['added']} pages={stats['pages']} "
             f"caught_up_page={stats['caught_up_page']} hongkong_total={stats['hongkong_total']}"
         )
+    if args.javbus:
+        stats = enrich_from_javbus(limit=args.limit)
+        print(
+            "javbus enrich: "
+            f"fetched={stats['fetched']} filled={stats['filled']} pending={stats['pending']}"
+        )
     if args.scrape_sqlite:
         stats = scrape_new_to_sqlite(use_javdb=not args.no_javdb, max_pages=args.scrape_pages)
         print(
@@ -2090,5 +2177,5 @@ if __name__ == "__main__":
     # fall through to the full static build (jav321 404 retries): when any
     # scrape flag is set, skip main().
     elif not (args.scrape_avgood or args.scrape_korean or args.scrape_chinese
-               or args.scrape_hentai or args.scrape_hk):
+               or args.scrape_hentai or args.scrape_hk or args.javbus):
         main(use_javdb=not args.no_javdb)
