@@ -116,3 +116,18 @@ Optional browser cookie if 403 continues:
   `cd debrid-app && node --test lib/addon-data.test.js lib/titles-db.test.js`.
 - Live check: `/manifest.json` version, `/catalog/movie/jav-censored.json`
   first ids, `/meta/movie/jav:JUR-093.json` still has 宝生みさと + genres.
+
+## Daily refresh runs on the server (2026-12-01)
+
+EC2 (`t3.small`, 30 GB) runs `debrid-app/aws/server_refresh.sh` from the ubuntu
+crontab at 22:00 UTC. It scrapes hentai.tv, sehuatang forums 103 / 107 and the
+no-subtitle forums straight into the live `debrid-app/data/titles.sqlite`, then
+fills JavBus genres and bumps `debrid-app/data/addon-version.txt` (served by
+`effectiveAddonVersion()` in `addon-data.js`). No git push or deploy is needed.
+
+- sehuatang blocks headless Chromium from the EC2 IP, so scrapers run headed
+  under `xvfb-run` with `SCRAPE_HEADED=1` (`scrape.py`).
+- Log: `~/refresh.log` on the server. Daily DB backups: `~/backups/` (keep 3).
+- Do not run `daily_refresh.sh` locally any more (its cron was removed); it would
+  overwrite the server DB with a stale copy.
+- `data/keys.sqlite` (paid keys) lives only on the server. Never copy it over.
