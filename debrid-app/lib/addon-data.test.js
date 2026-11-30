@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   dmmPoster,
   dmmMonoPoster,
@@ -15,6 +18,7 @@ import {
   needsJacketCrop,
   withPublicPosters,
   withBundledCatalogs,
+  effectiveAddonVersion,
   BUNDLED_CATALOGS,
   isPublicArtUrl,
   isAllowedPosterUrl,
@@ -899,4 +903,26 @@ test("hnt episodes keep the P2P infoHash row but skip the CF-protected Online ro
   assert.equal(streams.find((s) => s.url), undefined, "hnt episodes must not emit the Online row");
   const p2p = streams.find((s) => s.infoHash);
   assert.ok(p2p, "expected the P2P infoHash row to remain");
+});
+
+test("server refresh bumps the manifest version through data/addon-version.txt", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "addon-version-"));
+  const file = path.join(dir, "addon-version.txt");
+  const prev = process.env.ADDON_VERSION_FILE;
+  process.env.ADDON_VERSION_FILE = file;
+  try {
+    assert.equal(effectiveAddonVersion(), ADDON_VERSION);
+    const [a, b, c] = ADDON_VERSION.split(".").map(Number);
+    fs.writeFileSync(file, `${a}.${b}.${c + 3}\n`);
+    assert.equal(effectiveAddonVersion(), `${a}.${b}.${c + 3}`);
+    assert.equal(withBundledCatalogs({}).version, `${a}.${b}.${c + 3}`);
+    fs.writeFileSync(file, `${a}.${b}.${Math.max(0, c - 1)}\n`);
+    assert.equal(effectiveAddonVersion(), ADDON_VERSION);
+    fs.writeFileSync(file, "garbage");
+    assert.equal(effectiveAddonVersion(), ADDON_VERSION);
+  } finally {
+    if (prev === undefined) delete process.env.ADDON_VERSION_FILE;
+    else process.env.ADDON_VERSION_FILE = prev;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
