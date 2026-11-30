@@ -25,6 +25,10 @@ fi
 
 cd "$ROOT"
 export PYTHONUNBUFFERED=1
+# sehuatang is behind Cloudflare, which blocks headless Chromium from the EC2
+# IP. Run a real (headed) Chromium inside a virtual display instead.
+export SCRAPE_HEADED=1
+XVFB="xvfb-run -a"
 {
   echo "=== server refresh $(date -u '+%F %T') UTC ==="
 
@@ -49,10 +53,10 @@ PY
     timeout 2h "$@" || echo "!! $label exited with $?"
   }
 
-  step "hentai.tv new series + episodes" $PYTHON addon/scrape_hentaitv.py --incremental
-  step "sehuatang forum 103 (censored / uncensored / western / others)" $PYTHON addon/build_addon.py --scrape-sqlite
-  step "sehuatang no-subtitle (forum 37 + forum 36 typeid 672)" $PYTHON addon/scrape_nosub.py
-  step "sehuatang forum 107 (korea / hongkong / japan / cat3)" $PYTHON addon/build_addon.py --scrape-hk
+  step "hentai.tv new series + episodes" $XVFB $PYTHON addon/scrape_hentaitv.py --incremental
+  step "sehuatang forum 103 (censored / uncensored / western / others)" $XVFB $PYTHON addon/build_addon.py --scrape-sqlite
+  step "sehuatang no-subtitle (forum 37 + forum 36 typeid 672)" $XVFB $PYTHON addon/scrape_nosub.py
+  step "sehuatang forum 107 (korea / hongkong / japan / cat3)" $XVFB $PYTHON addon/build_addon.py --scrape-hk
   step "JavBus genres for new JAV titles" $PYTHON addon/build_addon.py --javbus --limit 1500
 
   AFTER=$($PYTHON addon/count_titles.py "$DB")

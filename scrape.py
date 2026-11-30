@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -64,9 +65,13 @@ def chrome_path() -> str | None:
 
 def launch_browser(playwright: Playwright) -> Browser:
     executable = chrome_path()
+    # Cloudflare challenges headless Chromium from datacenter IPs (the EC2
+    # server). SCRAPE_HEADED=1 runs a real window under xvfb-run instead.
+    headed = os.environ.get("SCRAPE_HEADED") == "1"
     options: dict = {
-        "headless": True,
-        "args": ["--disable-blink-features=AutomationControlled"],
+        "headless": not headed,
+        "args": ["--disable-blink-features=AutomationControlled"]
+        + (["--no-sandbox"] if headed else []),
         "ignore_default_args": ["--enable-automation"],
     }
     if executable:
