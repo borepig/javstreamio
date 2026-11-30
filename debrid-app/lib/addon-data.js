@@ -146,8 +146,12 @@ function hongkongPosterProxy(item, origin, fanart) {
   return `${origin}${posterPathFor(item.type || "movie", item.id)}${query}`;
 }
 
+function javBody(idOrTitle) {
+  return String(idOrTitle || "").replace(/^jav:/i, "").replace(/~ns$/i, "").trim();
+}
+
 export function dmmPoster(idOrTitle, size = "pl") {
-  const raw = String(idOrTitle || "").replace(/^jav:/i, "").trim();
+  const raw = javBody(idOrTitle);
   if (/^thread/i.test(raw) || /^fc2/i.test(raw)) return "";
   const match = raw.match(/^([A-Za-z]{2,})[-_]?0*(\d+)$/);
   if (!match) return "";
@@ -159,7 +163,7 @@ export function dmmPoster(idOrTitle, size = "pl") {
 const MONO1_PREFIX = /^(akdld|dldss|fns|mist|nhdtc|stars|start|sw)$/i;
 
 export function dmmMonoPoster(idOrTitle, size = "ps") {
-  const raw = String(idOrTitle || "").replace(/^jav:/i, "").trim();
+  const raw = javBody(idOrTitle);
   const match = raw.match(/^([A-Za-z]{2,})[-_](\d+)$/);
   if (!match) return "";
   const prefix = match[1].toLowerCase();
@@ -170,7 +174,7 @@ export function dmmMonoPoster(idOrTitle, size = "ps") {
 }
 
 export function fourhoiPoster(idOrTitle) {
-  const raw = String(idOrTitle || "").replace(/^jav:/i, "").trim();
+  const raw = javBody(idOrTitle);
   if (/^thread/i.test(raw) || /^fc2/i.test(raw)) return "";
   const match = raw.match(/^([A-Za-z]{2,})[-_](\d+)$/);
   if (!match) return "";
@@ -201,7 +205,7 @@ const MONO_MAKER = {
 };
 
 export function jacketCodePrefix(idOrTitle) {
-  const raw = String(idOrTitle || "").replace(/^jav:/i, "").trim();
+  const raw = javBody(idOrTitle);
   const match = raw.match(/^([A-Za-z]{2,})[-_]/);
   return match ? match[1].toUpperCase() : "";
 }
@@ -344,7 +348,7 @@ export function gravureKnownCover(name) {
 }
 
 export function monoMakerPoster(idOrTitle, size = "pl") {
-  const raw = String(idOrTitle || "").replace(/^jav:/i, "").trim();
+  const raw = javBody(idOrTitle);
   const match = raw.match(/^([A-Za-z]{2,})-(\d+)$/);
   if (!match) return "";
   const maker = MONO_MAKER[match[1].toUpperCase()];
@@ -356,7 +360,7 @@ export function monoMakerPoster(idOrTitle, size = "pl") {
 
 export function needsJacketCrop(item) {
   if (item && item.category === "japan-photo" && gravureCode(item.name)) return true;
-  const id = String((item && item.id) || "");
+  const id = String((item && item.id) || "").replace(/~ns$/i, "");
   if (!/^jav:[A-Za-z]{2,}-?\d+$/i.test(id)) return false;
   if (item && item.dmmMissing) return true;
   if (/\/posters\/jav(?:censored|uncensored)\//i.test(String((item && item.poster) || ""))) return true;
@@ -391,7 +395,7 @@ export function jacketArtSources(item) {
 }
 
 export function mgstagePoster(idOrTitle) {
-  const raw = String(idOrTitle || "").replace(/^jav:/i, "").trim();
+  const raw = javBody(idOrTitle);
   const match = raw.match(/^([A-Za-z]{2,})[-_](\d+)$/);
   if (!match) return "";
   const prefix = match[1].toLowerCase();
@@ -657,9 +661,9 @@ export function catalogExtra(catalogId) {
     { name: "search", isRequired: false },
     { name: "skip", isRequired: false },
   ];
-  if (id === "jav-censored") {
+  if (id === "jav-censored" || id === "jav-censored-nosub") {
     extra.push({ name: "genre", isRequired: false, options: JAV_CENSORED_GENRES, optionsLimit: 1 });
-  } else if (id === "jav-uncensored") {
+  } else if (id === "jav-uncensored" || id === "jav-uncensored-nosub") {
     extra.push({ name: "genre", isRequired: false, options: JAV_UNCENSORED_GENRES, optionsLimit: 1 });
   } else {
     extra.push({ name: "genre", isRequired: false });
@@ -671,8 +675,10 @@ export function catalogExtra(catalogId) {
 export function catalogGenres(catalogId) {
   const id = String(catalogId || "").replace(/\.json$/, "");
   switch (id) {
-    case "jav-censored": return JAV_CENSORED_GENRES;
-    case "jav-uncensored": return JAV_UNCENSORED_GENRES;
+    case "jav-censored":
+    case "jav-censored-nosub": return JAV_CENSORED_GENRES;
+    case "jav-uncensored":
+    case "jav-uncensored-nosub": return JAV_UNCENSORED_GENRES;
     case "jav-censored-year": return JAV_CENSORED_YEARS;
     case "jav-uncensored-year": return JAV_UNCENSORED_YEARS;
     default: return undefined;
@@ -681,6 +687,7 @@ export function catalogGenres(catalogId) {
 
 export const BUNDLED_CATALOGS = [
   { type: "movie", id: "jav-uncensored", name: "JAV Uncensored", genres: JAV_UNCENSORED_GENRES, extra: catalogExtra("jav-uncensored") },
+  { type: "movie", id: "jav-uncensored-nosub", name: "JAV Uncensored (No subtitle)", genres: JAV_UNCENSORED_GENRES, extra: catalogExtra("jav-uncensored-nosub") },
   {
     type: "movie",
     id: "jav-uncensored-year",
@@ -691,6 +698,7 @@ export const BUNDLED_CATALOGS = [
     extraRequired: ["genre"],
   },
   { type: "movie", id: "jav-censored", name: "JAV Censored", genres: JAV_CENSORED_GENRES, extra: catalogExtra("jav-censored") },
+  { type: "movie", id: "jav-censored-nosub", name: "JAV Censored (No subtitle)", genres: JAV_CENSORED_GENRES, extra: catalogExtra("jav-censored-nosub") },
   // Cinemeta-style year catalog: the genre extra's options are years; the
   // client sends the selected year via the `genre` param.
   {
@@ -805,7 +813,7 @@ function creditNames(value) {
 export function metaLinks({ id, cast, genres, director, imdbRating }) {
   const links = [];
   if (imdbRating) {
-    const code = String(id || "").replace(/^jav:/i, "");
+    const code = javBody(id);
     links.push({
       name: String(imdbRating),
       category: "imdb",

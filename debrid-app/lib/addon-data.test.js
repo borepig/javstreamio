@@ -37,6 +37,7 @@ test("dmmPoster splits catalog poster from fanart", () => {
     dmmPoster("jav:WAAA-629", "pl"),
     "https://pics.dmm.co.jp/digital/video/waaa00629/waaa00629pl.jpg",
   );
+  assert.equal(dmmPoster("jav:WAAA-629~ns", "ps"), dmmPoster("jav:WAAA-629", "ps"));
   assert.equal(dmmPoster("jav:FC2PPV-4781367", "ps"), "");
   assert.equal(dmmPoster("jav:thread-2801881", "ps"), "");
   assert.equal(fourhoiPoster("jav:ABF-389"), "https://fourhoi.com/abf-389/cover-n.jpg");
@@ -594,8 +595,10 @@ test("manifest exposes the category catalogs with filter-chip options", () => {
     manifest.catalogs.map((item) => item.id),
     [
       "jav-uncensored",
+      "jav-uncensored-nosub",
       "jav-uncensored-year",
       "jav-censored",
+      "jav-censored-nosub",
       "jav-censored-year",
       "japan-photo",
       "hentai",

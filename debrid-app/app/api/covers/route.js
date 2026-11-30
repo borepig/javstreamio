@@ -5,7 +5,9 @@ export const dynamic = "force-dynamic";
 
 const CATALOGS = [
   { id: "jav-censored", name: "JAV Censored", access: "Free" },
+  { id: "jav-censored-nosub", name: "JAV Censored (No subtitle)", access: "Free" },
   { id: "jav-uncensored", name: "JAV Uncensored", access: "Free" },
+  { id: "jav-uncensored-nosub", name: "JAV Uncensored (No subtitle)", access: "Free" },
   { id: "others", name: "Others", access: "Free" },
   { id: "western", name: "Western", access: "Premium" },
   { id: "hentai", name: "Hentai", access: "Premium" },

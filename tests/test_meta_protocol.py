@@ -147,6 +147,11 @@ class MetaResourceHelper(unittest.TestCase):
             "https://pics.dmm.co.jp/digital/video/nact00147/nact00147ps.jpg",
         )
         self.assertEqual(probe.digital_ps("jav:thread-1"), "")
+        self.assertEqual(
+            probe.digital_ps("jav:NACT-147~ns"),
+            "https://pics.dmm.co.jp/digital/video/nact00147/nact00147ps.jpg",
+        )
+        self.assertEqual(build.jav_code_from_id("jav:URE-050~ns"), "URE-050")
 
     def test_western_keeps_sehuatang_cover_for_proxy(self):
         build = load_build_addon()
