@@ -2,6 +2,8 @@
 // from the GitHub raw URL of the javstreamio repo. Each title's own stream file carries its
 // magnet, so the app never loads the whole catalog at once.
 
+import fs from "node:fs";
+import path from "node:path";
 import bundledTitlesJson from "../data/titles.json" with { type: "json" };
 import { ADDON_ID, ADDON_NAME, ADDON_VERSION } from "./version.js";
 import {
@@ -1085,14 +1087,41 @@ export function bundledStream(id) {
   return { streams };
 }
 
+function semverParts(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || "").trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+// The server-side daily refresh adds titles without a code deploy, so it bumps
+// data/addon-version.txt instead of editing version.js. The higher semver wins
+// so Stremio refetches the catalogs after every refresh.
+export function effectiveAddonVersion() {
+  const file =
+    process.env.ADDON_VERSION_FILE || path.join(process.cwd(), "data", "addon-version.txt");
+  try {
+    const override = fs.readFileSync(file, "utf8").trim();
+    const a = semverParts(override);
+    const b = semverParts(ADDON_VERSION);
+    if (a && b) {
+      for (let i = 0; i < 3; i += 1) {
+        if (a[i] !== b[i]) return a[i] > b[i] ? override : ADDON_VERSION;
+      }
+    }
+  } catch {
+    // no override file: use the built-in version
+  }
+  return ADDON_VERSION;
+}
+
 export function withBundledCatalogs(manifest) {
   if (!manifest || typeof manifest !== "object") return manifest;
+  const version = effectiveAddonVersion();
   return {
     ...manifest,
     id: ADDON_ID,
     name: ADDON_NAME,
-    version: ADDON_VERSION,
-    description: `${ADDON_NAME} ${ADDON_VERSION}. This is only a metadata scraper.`,
+    version,
+    description: `${ADDON_NAME} ${version}. This is only a metadata scraper.`,
     catalogs: BUNDLED_CATALOGS,
   };
 }
