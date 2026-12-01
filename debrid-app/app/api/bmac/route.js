@@ -2,26 +2,44 @@ import { DatabaseSync } from "node:sqlite";
 import { NextResponse } from "next/server";
 import { applyBmacEvent, loadBmacConfig, verifyBmacSignature } from "../../../lib/bmac.js";
 import { resolveKeysSqlitePath } from "../../../lib/paid-keys.js";
+import { sendSmtpMail, smtpConfigured } from "../../../lib/smtp-mail.js";
 
 export const dynamic = "force-dynamic";
 
+function keyMailBody({ key, plan }) {
+  return [
+    `Your ${plan} key is ${key}`,
+    "",
+    "Paste it into the Paid key field at https://javstremio.ddns.net",
+  ].join("\n");
+}
+
 async function emailKey({ to, key, plan }, config) {
+  if (!to || !key || !config.from) return false;
+  const subject = "Your JAV Stremio key";
+  const text = keyMailBody({ key, plan });
+
+  // Prefer SMTP (free Gmail / Outlook) when configured.
+  if (smtpConfigured(config)) {
+    await sendSmtpMail({
+      host: config.smtpHost,
+      port: Number(config.smtpPort || 587),
+      user: config.smtpUser,
+      pass: config.smtpPass,
+      from: config.from,
+      to,
+      subject,
+      text,
+    });
+    return true;
+  }
+
   const token = config.resendKey;
-  const from = config.from;
-  if (!token || !from || !to || !key) return false;
+  if (!token) return false;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from,
-      to,
-      subject: "Your JAV Stremio key",
-      text: [
-        `Your ${plan} key is ${key}`,
-        "",
-        "Paste it into the Paid key field at https://javstremio.ddns.net",
-      ].join("\n"),
-    }),
+    body: JSON.stringify({ from: config.from, to, subject, text }),
   });
   return res.ok;
 }

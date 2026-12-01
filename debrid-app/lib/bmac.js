@@ -41,6 +41,12 @@ export function loadBmacConfig() {
     secret,
     resendKey: String(process.env.RESEND_API_KEY || file.RESEND_API_KEY || "").trim(),
     from: String(process.env.BMAC_FROM_EMAIL || file.BMAC_FROM_EMAIL || "").trim(),
+    // Free mailbox path (Gmail / Outlook app password). Preferred over Resend
+    // when SMTP_HOST + SMTP_USER + SMTP_PASS are set.
+    smtpHost: String(process.env.SMTP_HOST || file.SMTP_HOST || "").trim(),
+    smtpPort: String(process.env.SMTP_PORT || file.SMTP_PORT || "587").trim(),
+    smtpUser: String(process.env.SMTP_USER || file.SMTP_USER || "").trim(),
+    smtpPass: String(process.env.SMTP_PASS || file.SMTP_PASS || "").trim(),
   };
 }
 
