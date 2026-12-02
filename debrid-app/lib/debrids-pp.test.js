@@ -319,3 +319,33 @@ test("a PikPak login token is not an access token", () => {
   const access = Buffer.from(JSON.stringify({ scope: "files:read" })).toString("base64url");
   assert.equal(pikpakTokenProblem(`eyJhbGciOiJub25lIn0.${access}.sig`), "");
 });
+
+test("playback prefers the medias streaming URL over web_content_link", async () => {
+  const tasks = [
+    {
+      id: "t-done",
+      phase: "PHASE_TYPE_COMPLETE",
+      file_id: "FID-DONE",
+      params: { url: magnetUrl(HASH) },
+    },
+  ];
+  const { restore } = mockFetch([
+    { url: `${PP}/drive/v1/tasks`, body: tasksBody(tasks) },
+    {
+      url: `${PP}/drive/v1/files/`,
+      body: {
+        phase: "PHASE_TYPE_COMPLETE",
+        web_content_link: "https://dl.mypikpak.com/slow-download.bin",
+        medias: [
+          { media_name: "720p", height: 720, link: { url: "https://stream.mypikpak.com/720.mp4" } },
+          { media_name: "Original", height: 1080, link: { url: "https://stream.mypikpak.com/original.mp4" } },
+        ],
+      },
+    },
+    { url: `${PP}/drive/v1/files?parent_id`, body: FOLDER_FILES },
+  ]);
+  const res = await resolvePikpakPlay(KEY, { torrentId: "t-done", infoHash: HASH });
+  restore();
+  assert.equal(res.success, true);
+  assert.equal(res.url, "https://stream.mypikpak.com/original.mp4");
+});

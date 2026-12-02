@@ -895,9 +895,28 @@ export async function resolveDebridLinkPlay(apiKey, { torrentId, infoHash } = {}
 // `String(params.url)` coerces the object to "[object Object]", so the hash
 // match fails and every open spawns a brand-new offline task (a new folder
 // on the drive). Extract the actual URL in both shapes.
+// Prefer medias[] (streaming CDN) over web_content_link (download CDN).
+// Preferring web_content_link made playback crawl after the username/password
+// login change. OpenList/rclone do the same: use the media link when present.
+function pikpakMediaUrl(d) {
+  const medias = Array.isArray(d && d.medias) ? d.medias : [];
+  const withUrl = medias.filter(
+    (m) => m && m.link && m.link.url && String(m.link.url).startsWith("http"),
+  );
+  if (!withUrl.length) return "";
+  const original = withUrl.find((m) => /original/i.test(String(m.media_name || "")));
+  if (original) return String(original.link.url);
+  withUrl.sort((a, b) => {
+    const ah = Number(a.height || a.resolution || 0);
+    const bh = Number(b.height || b.resolution || 0);
+    if (bh !== ah) return bh - ah;
+    return Number(b.size || (b.link && b.link.size) || 0) - Number(a.size || (a.link && a.link.size) || 0);
+  });
+  return String(withUrl[0].link.url);
+}
+
 function pikpakDirectLink(d) {
-  const media = ((d && d.medias && d.medias[0] && d.medias[0].link) || {}).url || "";
-  const link = (d && d.web_content_link) || media;
+  const link = pikpakMediaUrl(d) || (d && d.web_content_link) || "";
   if (!link || !String(link).startsWith("http")) return null;
   return { success: true, url: String(link).replace(/^http:\/\//i, "https://") };
 }
@@ -958,8 +977,10 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
       const files = (list.body && list.body.files) || [];
       const video = pickVideoFile(files);
       if (video) {
+        // usage=CACHE is what OpenList uses when it wants the medias[]
+        // streaming URL; FETCH often only returns web_content_link.
         const r = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/files/${encodeURIComponent(String(video.id))}`, {
-          params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "FETCH" },
+          params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "CACHE" },
         });
         const d = r.body;
         if (!r.ok || !d || d.error) return null;
@@ -968,7 +989,7 @@ export async function resolvePikpakPlay(apiKey, { torrentId, fileId, infoHash } 
       }
       // Fallback: fid may itself be a file rather than a folder.
       const r = await pikpakSend(apiKey, "GET", `${PP_BASE}/drive/v1/files/${encodeURIComponent(fid)}`, {
-        params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "FETCH" },
+        params: { thumbnail_size: "SIZE_LARGE", _magic: "2021", usage: "CACHE" },
       });
       const d = r.body;
       if (!r.ok || !d || d.error) return null;
