@@ -347,5 +347,36 @@ test("playback prefers the medias streaming URL over web_content_link", async ()
   const res = await resolvePikpakPlay(KEY, { torrentId: "t-done", infoHash: HASH });
   restore();
   assert.equal(res.success, true);
-  assert.equal(res.url, "https://stream.mypikpak.com/original.mp4");
+  assert.equal(res.url, "https://stream.mypikpak.com/720.mp4");
+});
+
+test("playback prefers PikPak is_default media over Original", async () => {
+  const tasks = [
+    {
+      id: "t-done",
+      phase: "PHASE_TYPE_COMPLETE",
+      file_id: "FID-DONE",
+      params: { url: magnetUrl(HASH) },
+    },
+  ];
+  const { restore } = mockFetch([
+    { url: `${PP}/drive/v1/tasks`, body: tasksBody(tasks) },
+    {
+      url: `${PP}/drive/v1/files/`,
+      body: {
+        phase: "PHASE_TYPE_COMPLETE",
+        web_content_link: "https://dl.mypikpak.com/slow-download.bin",
+        medias: [
+          { media_name: "Original", height: 1080, is_default: false, link: { url: "https://dl.mypikpak.com/original.bin" } },
+          { media_name: "1080P", height: 1080, is_default: true, link: { url: "https://dl.mypikpak.com/1080.bin" } },
+          { media_name: "720P", height: 720, is_default: false, link: { url: "https://dl.mypikpak.com/720.bin" } },
+        ],
+      },
+    },
+    { url: `${PP}/drive/v1/files?parent_id`, body: FOLDER_FILES },
+  ]);
+  const res = await resolvePikpakPlay(KEY, { torrentId: "t-done", infoHash: HASH });
+  restore();
+  assert.equal(res.success, true);
+  assert.equal(res.url, "https://dl.mypikpak.com/1080.bin");
 });

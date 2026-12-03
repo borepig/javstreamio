@@ -895,24 +895,42 @@ export async function resolveDebridLinkPlay(apiKey, { torrentId, infoHash } = {}
 // `String(params.url)` coerces the object to "[object Object]", so the hash
 // match fails and every open spawns a brand-new offline task (a new folder
 // on the drive). Extract the actual URL in both shapes.
-// Prefer medias[] (streaming CDN) over web_content_link (download CDN).
-// Preferring web_content_link made playback crawl after the username/password
-// login change. OpenList/rclone do the same: use the media link when present.
+// Prefer medias[] over web_content_link. PikPak's official player uses the
+// is_default media (usually a 1080P/720P transcode). Preferring "Original"
+// forced Stremio onto the full remux download, which buffers badly on the
+// free-tier dl-*.mypikpak.com cap even though /play already 302s straight
+// to PikPak (bytes never pass through our host).
+function pikpakMediaHeight(m) {
+  return Number(
+    (m && m.height) ||
+      (m && m.resolution) ||
+      (m && m.video && m.video.height) ||
+      0,
+  );
+}
+
 function pikpakMediaUrl(d) {
   const medias = Array.isArray(d && d.medias) ? d.medias : [];
   const withUrl = medias.filter(
-    (m) => m && m.link && m.link.url && String(m.link.url).startsWith("http"),
+    (m) =>
+      m &&
+      !m.need_more_quota &&
+      m.link &&
+      m.link.url &&
+      String(m.link.url).startsWith("http"),
   );
   if (!withUrl.length) return "";
-  const original = withUrl.find((m) => /original/i.test(String(m.media_name || "")));
-  if (original) return String(original.link.url);
-  withUrl.sort((a, b) => {
-    const ah = Number(a.height || a.resolution || 0);
-    const bh = Number(b.height || b.resolution || 0);
+  const preferred = withUrl.find((m) => m.is_default);
+  if (preferred) return String(preferred.link.url);
+  const transcodes = withUrl.filter((m) => !/original/i.test(String(m.media_name || "")));
+  const pool = transcodes.length ? transcodes : withUrl;
+  pool.sort((a, b) => {
+    const ah = pikpakMediaHeight(a);
+    const bh = pikpakMediaHeight(b);
     if (bh !== ah) return bh - ah;
     return Number(b.size || (b.link && b.link.size) || 0) - Number(a.size || (a.link && a.link.size) || 0);
   });
-  return String(withUrl[0].link.url);
+  return String(pool[0].link.url);
 }
 
 function pikpakDirectLink(d) {
