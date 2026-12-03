@@ -31,6 +31,10 @@ const ALGORITHMS = [
 
 const REFRESH_PREFIX = "ppref.";
 const sessions = new Map();
+// Stremio opens several /play requests at once. PikPak rotates refresh tokens,
+// so concurrent refreshSession calls invalidate each other and the login dies
+// with "invalid refresh token". One in-flight refresh per credential.
+const refreshInflight = new Map();
 const sessionFile = join(dirname(fileURLToPath(import.meta.url)), "../data/pikpak-sessions.json");
 
 function readStored(original) {
@@ -192,6 +196,17 @@ async function refreshSession(refreshToken, original) {
   return session;
 }
 
+async function refreshSessionSingleflight(refreshToken, original) {
+  const key = String(original || refreshToken);
+  const existing = refreshInflight.get(key);
+  if (existing) return existing;
+  const pending = refreshSession(refreshToken, original).finally(() => {
+    if (refreshInflight.get(key) === pending) refreshInflight.delete(key);
+  });
+  refreshInflight.set(key, pending);
+  return pending;
+}
+
 export async function pikpakHeaders(credential, action = "GET:/drive/v1/files", opts = {}) {
   const raw = String(credential || "");
   if (!isPikpakRefreshCredential(raw)) {
@@ -202,7 +217,10 @@ export async function pikpakHeaders(credential, action = "GET:/drive/v1/files", 
     let session = sessions.get(original);
     if (!session || session.exp < Date.now() + 60_000) {
       const stored = readStored(original);
-      session = await refreshSession(session?.refreshToken || stored?.refreshToken || original, original);
+      session = await refreshSessionSingleflight(
+        session?.refreshToken || stored?.refreshToken || original,
+        original,
+      );
       sessions.set(original, session);
     }
     session.captchas = session.captchas || {};

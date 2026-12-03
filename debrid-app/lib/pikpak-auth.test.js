@@ -57,3 +57,36 @@ test("an ordinary api key is sent as-is", async () => {
   assert.equal(auth.headers.Authorization, "Bearer pikpak-test-key");
   assert.equal(auth.headers["X-Captcha-Token"], undefined);
 });
+
+test("parallel header builds share one refresh so the token is not rotated twice", async () => {
+  let refreshCalls = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/token")) {
+      refreshCalls += 1;
+      await new Promise((r) => setTimeout(r, 40));
+      return jsonResponse({
+        access_token: "shared-access",
+        refresh_token: "rotated-once",
+        sub: "user",
+        expires_in: 3600,
+      });
+    }
+    if (String(url).includes("captcha/init")) return jsonResponse({ captcha_token: "cap" });
+    return jsonResponse({ error: "unexpected" }, 500);
+  };
+  try {
+    const cred = "ppref.singleflight-refresh";
+    const [a, b, c] = await Promise.all([
+      pikpakHeaders(cred, "GET:/drive/v1/tasks"),
+      pikpakHeaders(cred, "GET:/drive/v1/files"),
+      pikpakHeaders(cred, "GET:/drive/v1/files/x"),
+    ]);
+    assert.equal(refreshCalls, 1);
+    assert.equal(a.headers.Authorization, "Bearer shared-access");
+    assert.equal(b.headers.Authorization, "Bearer shared-access");
+    assert.equal(c.headers.Authorization, "Bearer shared-access");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
