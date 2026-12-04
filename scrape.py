@@ -87,6 +87,35 @@ def looks_blocked(html: str) -> bool:
     return "Just a moment" in title or "请稍候" in title or "满18岁" in html[:4000]
 
 
+def pass_entry_gates(page: Page) -> None:
+    """Click the sehuatang entry interstitials before the Discuz HTML loads.
+
+    The site rotates gates: older pages used 满18岁; current EC2 hits show a
+    "确认访问 / Continue" button (`.enter-btn`) in front of Cloudflare JS.
+    """
+    for _ in range(4):
+        clicked = False
+        for selector in (
+            ".enter-btn",
+            "text=确认访问",
+            "text=Continue",
+            "text=满18岁",
+        ):
+            gate = page.locator(selector)
+            if not gate.count():
+                continue
+            try:
+                gate.first.click(timeout=3000)
+            except Exception:
+                continue
+            clicked = True
+            page.wait_for_load_state("domcontentloaded", timeout=45000)
+            page.wait_for_timeout(800)
+            break
+        if not clicked:
+            break
+
+
 def read_html(page: Page, url: str) -> tuple[str, str]:
     page.goto(url, wait_until="domcontentloaded", timeout=45000)
     # Let the Cloudflare "Just a moment" challenge auto-clear before touching the 18+ gate.
@@ -95,10 +124,7 @@ def read_html(page: Page, url: str) -> tuple[str, str]:
         if "just a moment" not in title and "请稍候" not in title:
             break
         page.wait_for_timeout(1500)
-    gate = page.locator("text=满18岁")
-    if gate.count():
-        gate.first.click()
-        page.wait_for_load_state("domcontentloaded", timeout=45000)
+    pass_entry_gates(page)
     page.wait_for_selector("#thread_subject, a.s.xst, #postlist", timeout=20000)
     return page.content(), page.url
 
